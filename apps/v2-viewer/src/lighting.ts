@@ -1,6 +1,7 @@
 import { AmbientLight, Color, DirectionalLight, FogExp2, Mesh, MeshStandardMaterial,
   PlaneGeometry, PointLight, Scene, ShaderMaterial, type Material, type Object3D } from 'three';
 import type { Profile } from './asset.ts';
+import { celestialShader, celestialUniforms, type CelestialPhase } from './celestial.ts';
 import { looks, lookOrder } from './twilight.ts';
 
 export const referenceViews = {
@@ -42,7 +43,7 @@ export function setupLighting(scene: Scene, profile: Profile, comparison: boolea
   return { ambient, directionals, fog };
 }
 
-export function createTwilight(scene: Scene, rig: ReturnType<typeof setupLighting>) {
+export function createTwilight(scene: Scene, rig: ReturnType<typeof setupLighting>, moon?: CelestialPhase) {
   const geometry = new PlaneGeometry(2, 2);
   const sky = new Color();
   const horizon = new Color();
@@ -53,7 +54,8 @@ export function createTwilight(scene: Scene, rig: ReturnType<typeof setupLightin
       fog: new Color(look.fog), deepWater: new Color(look.deepWater) };
   });
   const skyMaterial = new ShaderMaterial({
-    depthWrite: false, uniforms: { zenith: { value: sky }, horizon: { value: horizon } },
+    depthWrite: false, defines: moon ? { CELESTIAL_SKY: 1 } : {},
+    uniforms: { zenith: { value: sky }, horizon: { value: horizon }, ...(moon && celestialUniforms(moon)) },
     vertexShader: `
       varying vec3 skyRay;
       void main() {
@@ -66,12 +68,19 @@ export function createTwilight(scene: Scene, rig: ReturnType<typeof setupLightin
       uniform vec3 zenith;
       uniform vec3 horizon;
       varying vec3 skyRay;
+      #ifdef CELESTIAL_SKY
+        ${celestialShader}
+      #endif
       void main() {
         vec3 direction = normalize(skyRay);
         float height = smoothstep(-0.045, 0.58, direction.y);
         vec3 dusk = mix(horizon, zenith, height);
         float warm = smoothstep(0.22, 1.0, -direction.z) * (1.0 - smoothstep(0.0, 0.37, abs(direction.y - 0.08)));
-        gl_FragColor = vec4(dusk + warm * vec3(0.026,0.008,0.008), 1.0);
+        dusk += warm * vec3(0.026,0.008,0.008);
+        #ifdef CELESTIAL_SKY
+          dusk = celestial(direction, dusk);
+        #endif
+        gl_FragColor = vec4(dusk, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

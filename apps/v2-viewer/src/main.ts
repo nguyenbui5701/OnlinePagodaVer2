@@ -26,6 +26,8 @@ import { createNameplates } from './nameplates.ts';
 import { createWater } from './water.ts';
 import { createAmbientFx } from './ambient-fx.ts';
 import { createTrunkMist } from './trunk-mist.ts';
+import { createMountainMist, mountainPockets } from './mountain-mist.ts';
+import { moonAngularRadius, moonDirection, type CelestialPhase } from './celestial.ts';
 import { createHeroRoutes } from './hero-camera.ts';
 import { createRotationRoute, validateRotation } from './cinematic-rotation.ts';
 import { createCameraClearance, meshCameraBounds } from './camera-clearance.ts';
@@ -61,6 +63,12 @@ const look = parseLook(query.get('look'), !!comparison);
 const timeline = new LookTimeline();
 const requestedEnvironment = !comparison && query.get('environment') === 'on';
 const fxEnabled = !comparison && query.get('fx') !== 'off';
+const c1 = profile === 'quality' && !comparison;
+const requestedMoon = query.get('celestial');
+const moon: CelestialPhase | undefined = c1 && look !== 'legacy' &&
+  (requestedMoon === 'crescent' || requestedMoon === 'gibbous' || requestedMoon === 'full') ? requestedMoon : undefined;
+const enhancedRoots = c1 && fxEnabled && query.get('rootMist') === 'enhanced';
+const requestedMountainMist = c1 && query.get('mountainMist') === 'subtle';
 const fxProfile = fxProfiles[profile];
 const captureWidth = view && view !== 'hero_full_9x16' ? 720 : capture.width;
 const captureHeight = view && view !== 'hero_full_9x16' ? 835 : capture.height;
@@ -149,12 +157,13 @@ async function boot() {
   const water = comparison ? undefined : createWater(fxProfile.water, look !== 'legacy');
   let ambient: ReturnType<typeof createAmbientFx> | undefined;
   let mist: ReturnType<typeof createTrunkMist> | undefined;
+  let mountainMist: ReturnType<typeof createMountainMist>;
   let pond: Awaited<ReturnType<typeof loadEnvironment>> | undefined;
   let giftFx: ReturnType<typeof createGiftFx> | undefined;
   let blessing: ReturnType<typeof createBlessingCloud> | undefined;
   if (water) environment.add(water.mesh);
   const rig = setupLighting(scene, profile, !!comparison);
-  const twilight = look === 'legacy' ? undefined : createTwilight(scene, rig);
+  const twilight = look === 'legacy' ? undefined : createTwilight(scene, rig, moon);
   let gold: ReturnType<typeof bindGoldEmphasis> | undefined;
   let canopy: ReturnType<typeof liftR18Canopy> | undefined;
   let lotus: ReturnType<typeof createLotusBatches> | undefined;
@@ -363,6 +372,7 @@ async function boot() {
     if (blessing && presentation) report.blessing = blessing.update(presentation.state, celebration?.gift, selected);
     ambient?.update(seconds, celebration?.gift?.opacity ?? 0, !!bubbleState?.chat || !!presentation?.state.focus);
     mist?.update(seconds, !!presentation?.state.focus);
+    mountainMist?.update(seconds);
     if (rich && ambient && mist) report.richAmbience = {
       localPoints: ambient.localCount, totalPoints: ambient.points.geometry.getAttribute('position').count,
       mistPoints: mist.count, mistPixelCap: mist.pixelCap, mistCenterY: [mist.minCenterY, mist.maxCenterY],
@@ -513,6 +523,7 @@ async function boot() {
     seats?.dispose();
     ambient?.dispose();
     mist?.dispose();
+    mountainMist?.dispose();
     pond?.scene?.dispose();
     giftFx?.dispose();
     blessing?.dispose();
@@ -575,6 +586,11 @@ async function boot() {
         if (pond.scene) {
           water?.revealSubmergedFish();
           environment.add(pond.scene.group);
+          if (requestedMountainMist) {
+            mountainMist = createMountainMist(pond.scene.terrain, tree, seed);
+            if (mountainMist) environment.add(mountainMist.mesh);
+          }
+          if (manual) report.terrainBounds = mountainMist?.report.bounds ?? mountainPockets(pond.scene.terrain, tree, seed).bounds;
           report.pond = { assets: pond.scene.assets, tracks: pond.scene.tracks };
         }
       }
@@ -598,8 +614,8 @@ async function boot() {
           [...pair.seats.values()].map(seat => seat.root.position.toArray()) : [];
         ambient = createAmbientFx(tree, seed, pondBudget?.caps ?? (rich ? budget.tree : fxProfile.ambient),
           local ? { pads, each: pondBudget?.perPad ?? budget.perPad } : undefined, !!pondBudget);
-        if (local) {
-          mist = createTrunkMist(tree, profile, !!pondBudget);
+        if (local || enhancedRoots) {
+          mist = createTrunkMist(tree, profile, !!pondBudget, enhancedRoots);
           environment.add(mist.points);
         }
         if (pondBudget) report.pondFx = { caps: pondBudget.caps, active: ambient.totals,
@@ -611,6 +627,14 @@ async function boot() {
           environment.add(blessing.cloud);
         }
       }
+      if (c1) report.atmosphere = {
+        celestial: moon ?? 'off',
+        ...(moon && { moonDirection: moonDirection.toArray(), moonAngularRadius }),
+        rootMist: { mode: enhancedRoots ? 'enhanced' : 'existing', total: mist?.count ?? 0,
+          added: mist?.enhancedCount ?? 0, pixelCap: mist?.pixelCap ?? 0 },
+        mountainMist: mountainMist?.report ?? (requestedMountainMist ?
+          { reason: !requestedEnvironment ? 'B9_OFF' : !pond?.scene ? 'TERRAIN_UNAVAILABLE' : 'NO_SUPPORTED_RIDGES' } : 'off'),
+      };
       // Layout sampling stays pinned to the pre-C0 hero route, even after a
       // different cinematic route is selected below.
       report.treeTarget = tree.toArray();
