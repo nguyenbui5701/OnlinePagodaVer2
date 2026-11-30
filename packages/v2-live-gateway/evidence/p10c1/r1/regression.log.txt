@@ -1,0 +1,27 @@
+﻿execution=9bb244fa544b948b15a8fdc32fabca25f3eb5b12
+command=node --test --test-name-pattern=mist test/celestial.test.ts test/environment-b9.test.ts
+✔ enhanced root mist keeps baseline points and gift fade with bounded low additions (3.9761ms)
+✔ mountain mist placement follows named world geometry with deterministic seed and bounded disposal (5.7794ms)
+✔ test\environment-b9.test.ts (185.0284ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 232.2399
+exit=0
+execution=9bb244fa544b948b15a8fdc32fabca25f3eb5b12
+command=node --test --test-name-pattern='enhanced root mist|FX includes seat emitters' test/celestial.test.ts test/environment-b9.test.ts
+✔ enhanced root mist keeps baseline points and gift fade with bounded low additions (3.3152ms)
+✔ FX includes seat emitters within the total cap and frees its buffers on teardown (6.5943ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 178.3992
+exit=0

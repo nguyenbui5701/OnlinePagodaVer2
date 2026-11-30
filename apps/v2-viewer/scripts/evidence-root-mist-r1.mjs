@@ -51,7 +51,7 @@ try {
       return {revision:r.repoRevision,graphics:r.graphics,tree:r.asset.sha256,pond:r.pond.assets,
         layout:r.lotusLayout.instances, camera:r.cameraRotation, position:r.position,target:r.target,fov:r.fov,
         root:r.atmosphere.rootMist, calls:r.drawCalls, triangles:r.trianglesDrawn, points:r.pointsDrawn,
-        exposure:r.lighting?.exposure,errors:r.errors};
+        appearance:r.appearance,errors:r.errors};
     },{phase,pose});
     assert.deepEqual(data.errors,[]);
     const {layout,...report}=data;
@@ -89,6 +89,8 @@ try {
   if(mode==='compare') for(const shot of Object.keys(phases)) {
     const {existing,reviewed,refined,'candidate-existing':off}=receipt.results;
     assert.equal(existing[shot].pngSha256,off[shot].pngSha256);
+    assert.deepEqual(existing[shot].appearance,reviewed[shot].appearance);
+    assert.deepEqual(reviewed[shot].appearance,refined[shot].appearance);
     assert.notEqual(reviewed[shot].pngSha256,refined[shot].pngSha256);
     const counters=r=>[r.calls,r.triangles,r.points];
     assert.deepEqual(counters(reviewed[shot]),counters(refined[shot]));

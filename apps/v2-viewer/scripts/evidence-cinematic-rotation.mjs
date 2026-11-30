@@ -163,6 +163,7 @@ try {
     await dashboard.locator('select').filter({has:dashboard.locator('option[value="cinematic"]')}).selectOption('cinematic');
     if (celestial) {
       await dashboard.locator('select[name="celestial"]').selectOption(celestial);
+      if (rootMistGift) assert.equal(await dashboard.locator('select[name="rootMist"] option[value="enhanced"]').textContent(),'Tăng cường');
       await dashboard.locator('select[name="rootMist"]').selectOption('enhanced');
       await dashboard.locator('select[name="mountainMist"]').selectOption('subtle');
     }
