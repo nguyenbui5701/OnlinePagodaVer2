@@ -1,0 +1,137 @@
+[
+  {
+    "path": "budget.md",
+    "bytes": 1140,
+    "sha256": "7be8e4f1cf6060f5e025cb7718aa8a2d7a4be02355c5646d173bc71df09be978"
+  },
+  {
+    "path": "candidate-existing-HERO_WIDE.png",
+    "bytes": 641760,
+    "sha256": "9783bd1d9baede2f920395ec822b5fbb251b67e182eefeaef970e8227900f452"
+  },
+  {
+    "path": "candidate-existing-UNDER_TREE_GOLD.png",
+    "bytes": 650894,
+    "sha256": "824cd40dd51fa77b7ceb369f538334a76fc98730864cc1f95a4ab870427cd27b"
+  },
+  {
+    "path": "compare.json",
+    "bytes": 77278,
+    "sha256": "7c6e13623b1ffe10b061cefb1c6b1a637e96374e1053da48fb8489dadb520699"
+  },
+  {
+    "path": "drift-end.png",
+    "bytes": 645224,
+    "sha256": "4b777064f0b2fc70455784fe36a8b5775e656f2dc3f72c8352f628894bc13e47"
+  },
+  {
+    "path": "drift-start.png",
+    "bytes": 644577,
+    "sha256": "068c95d31f1c206bcb50bd7fd22878a53f9cfdb9f629363246ea2add7cd231f9"
+  },
+  {
+    "path": "existing-HERO_WIDE.png",
+    "bytes": 641760,
+    "sha256": "9783bd1d9baede2f920395ec822b5fbb251b67e182eefeaef970e8227900f452"
+  },
+  {
+    "path": "existing-UNDER_TREE_GOLD.png",
+    "bytes": 650894,
+    "sha256": "824cd40dd51fa77b7ceb369f538334a76fc98730864cc1f95a4ab870427cd27b"
+  },
+  {
+    "path": "gift-root-nameplate.png",
+    "bytes": 242509,
+    "sha256": "fc42c85b5d32a04df6be7976a483ab6acaf6293ea7b7440bcf974bc0207e51d7"
+  },
+  {
+    "path": "hash-evidence.mjs",
+    "bytes": 945,
+    "sha256": "4ba38cf3c8fe33105dee80c028f457217741527f22fa800de2ae204b5ef8f922"
+  },
+  {
+    "path": "perf.json",
+    "bytes": 223468,
+    "sha256": "6dd680bb47e336117ea2c81919c292dca9f0f75a93ff5aaf1d860b34f7a2a689"
+  },
+  {
+    "path": "pixel-receipt.json",
+    "bytes": 782,
+    "sha256": "c05d9f978e901ee569705f408ba99d182417d7cc446a05c6214a721a12c2f0cd"
+  },
+  {
+    "path": "quick-cinematic-idle-frames.jsonl",
+    "bytes": 16251,
+    "sha256": "b7f6cc5cb2b106405fffc3a599352f1f04f06734406d5884a03f7f325142e697"
+  },
+  {
+    "path": "quick-cinematic-live-frames.jsonl",
+    "bytes": 1129343,
+    "sha256": "6241eaff5353216f7a05756c1323feb99ba9c6f0dfdf0c4f30e767be5b8b09d9"
+  },
+  {
+    "path": "quick-cinematic.jsonl",
+    "bytes": 8088,
+    "sha256": "3639df05f8a97eaa0c241d5420509a1043cb9d29b9c4e90dbf7cb00f56c1ff73"
+  },
+  {
+    "path": "README.md",
+    "bytes": 4670,
+    "sha256": "038fc2596be220cd019ebdb41dc40a91866ac173d8f21a776bd4d0879126174d"
+  },
+  {
+    "path": "refined-HERO_WIDE.png",
+    "bytes": 644577,
+    "sha256": "068c95d31f1c206bcb50bd7fd22878a53f9cfdb9f629363246ea2add7cd231f9"
+  },
+  {
+    "path": "refined-UNDER_TREE_GOLD.png",
+    "bytes": 656256,
+    "sha256": "13c0afd9ac283c1986f6f57f587f0dfdc9849f7125da1f1781b760d8f3f3dd14"
+  },
+  {
+    "path": "regression.log.txt",
+    "bytes": 1027,
+    "sha256": "2b9401b0f475cd53f5ac645c2a1cfa1baa7b168c24acbdab55695cd7ca6f5a89"
+  },
+  {
+    "path": "results.json",
+    "bytes": 6864,
+    "sha256": "17efd65735a0e040ea5ab8208109865b7709d26c1a1118dc4af842372bd9dc63"
+  },
+  {
+    "path": "reviewed-HERO_WIDE.png",
+    "bytes": 642928,
+    "sha256": "a3300608333d8e1cc46f407549392c8d803aaefb608aff96b2f1108a16792305"
+  },
+  {
+    "path": "reviewed-UNDER_TREE_GOLD.png",
+    "bytes": 654119,
+    "sha256": "7015771afddbfc6eb7c18a769fc94f97a0fd77e44c3793be0904f4d361ac7391"
+  },
+  {
+    "path": "root-mist-motion.mp4",
+    "bytes": 2086797,
+    "sha256": "44720ddc9c47c8045ab151462f6fce559d6325d015c264f57094b958e942a728"
+  },
+  {
+    "path": "verify-pixels.py",
+    "bytes": 1520,
+    "sha256": "fe9e3824a7cfb2421b673dbb02ad0a939aa5f0c4035490e6923a65efcd3b71a2"
+  },
+  {
+    "path": "verify-runtime.mjs",
+    "bytes": 2812,
+    "sha256": "b0b7b11923c6565a2094d15adf205b3a7a125bba40d0145191754348491b972a"
+  },
+  {
+    "path": "video.json",
+    "bytes": 226253,
+    "sha256": "4921b328213495b23c7a3adf86290308ceec6660aa8d2a943559186a32724169"
+  },
+  {
+    "path": "viewer-build.log.txt",
+    "bytes": 1553,
+    "sha256": "fb1a3a31442fded1350a6ea9491a84d5196e3107abbf5c0c0fd81d00d6c3e8cc"
+  }
+]

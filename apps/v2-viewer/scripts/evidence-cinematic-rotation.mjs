@@ -21,6 +21,10 @@ const out = resolve(process.env.C0_OUTPUT || '../../packages/v2-live-gateway/evi
 const mode = process.argv[2] || 'native';
 assert(['native','perf','quick','fallback','r1'].includes(mode));
 const baseline = process.argv.includes('--hero');
+const celestial = process.env.C1_CELESTIAL;
+const rootMistGift = process.argv.includes('--root-mist-gift');
+if (rootMistGift) assert(mode==='quick' && celestial && process.env.C0_OUTPUT);
+if (celestial) assert(process.env.C0_OUTPUT && !baseline && ['crescent','gibbous','full'].includes(celestial));
 const tree = process.env.C0_TREE || 'r18a';
 const missingTrees = (process.env.C0_MISSING_TREES || '').split(',').filter(Boolean);
 assert(missingTrees.every(value => ['r18a', 'r17b'].includes(value)));
@@ -148,7 +152,7 @@ try {
       focus:r.focus,names:r.community?.names,asset:r.asset,world:r.world,layout:r.lotusLayout,graphics:r.graphics,
       camera:r.cameraRotation,blocked:r.cameraPathBlocked,labels:r.labels,fx:r.fx?.gift,confirmed:r.confirmedGiftCount,
       renderMs:r.renderMs,motion:r.cameraMotion,shown:r.renderedGiftFocus,
-      pending:r.pendingGivers,receipt:r.liveReceipt,tick:r.liveTickMs,restores:r.contextRestores,ready:r.overlayRendererReady,
+      atmosphere:r.atmosphere,pending:r.pendingGivers,receipt:r.liveReceipt,tick:r.liveTickMs,restores:r.contextRestores,ready:r.overlayRendererReady,
       audio:r.audio,pcm:window.readPCM?.(),heap:performance.memory?.usedJSHeapSize,
       canvas:[document.querySelector('canvas').width,document.querySelector('canvas').height]};
   });
@@ -157,6 +161,12 @@ try {
   if(!baseline) {
     await dashboard.bringToFront();
     await dashboard.locator('select').filter({has:dashboard.locator('option[value="cinematic"]')}).selectOption('cinematic');
+    if (celestial) {
+      await dashboard.locator('select[name="celestial"]').selectOption(celestial);
+      if (rootMistGift) assert.equal(await dashboard.locator('select[name="rootMist"] option[value="enhanced"]').textContent(),'Tăng cường');
+      await dashboard.locator('select[name="rootMist"]').selectOption('enhanced');
+      await dashboard.locator('select[name="mountainMist"]').selectOption('subtle');
+    }
     await dashboard.locator('#save').click({force:true});
     await wait(()=>visual.snapshot.settings.shots==='cinematic','saved settings cinematic');
     await wait(()=>dashboard.locator('#apply').isEnabled(),'offline Apply enabled');
@@ -167,9 +177,14 @@ try {
   await overlay.bringToFront();
   const ready=await read();
   assert.deepEqual(ready.canvas,[width,height]);
+  if (celestial) {
+    assert.equal(ready.atmosphere?.celestial,celestial);
+    assert.equal(ready.atmosphere?.rootMist.added,12);
+    assert(ready.atmosphere?.mountainMist.pockets.length>=2);
+  }
   assert.equal(layoutHash(ready),layoutHash(original),'lotus instances changed through Apply');
   note('ready',{revision:ready.revision, browser:browser.version(),graphics:ready.graphics,canvas:ready.canvas, effective:visual.snapshot,
-    camera:ready.camera,asset:ready.asset,world:ready.world,layoutSha256:layoutHash(ready)});
+    camera:ready.camera,asset:ready.asset,world:ready.world,...(celestial && {atmosphere:ready.atmosphere}),layoutSha256:layoutHash(ready)});
   if(mode==='fallback'&&!missingTrees.length) {
     assert.equal(ready.camera.effective,'hero');
     assert.equal(ready.camera.reason,'B9_ENVIRONMENT_UNAVAILABLE');
@@ -188,7 +203,7 @@ try {
     writeFileSync(source,Buffer.from(encoded,'base64'));
     const target=join(out,'quality-overlay.mp4');
     execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',source,
-      '-c:v','libx264','-preset','fast','-crf','26','-pix_fmt','yuv420p',target],{stdio:'inherit'});
+      '-c:v','libx264','-preset','fast','-crf',celestial?'29':'26','-pix_fmt','yuv420p',target],{stdio:'inherit'});
     const {streams:[video]}=JSON.parse(execFileSync('ffprobe',
       ['-v','error','-select_streams','v:0','-show_entries','stream=width,height,duration','-of','json',target],
       {encoding:'utf8'}));
@@ -279,7 +294,20 @@ try {
     await dashboard.reload();
     await overlay.bringToFront();
     note('seats-after-dashboard-reload',{ownerRetained:gateway.owner===owner,launches,occupied:gateway.presenceApplied.occupied,ack:gateway.acknowledged});
-    if(mode==='r1') {
+    if(rootMistGift) {
+      await wait(async()=> (await read()).phase>=52,'under-tree root mist gift phase',85000);
+      gift(11,'A');
+      const shown=await wait(async()=>{
+        const r=await read();
+        if(r.shown?.request && r.shown.request===r.focus?.requestId && r.shown.actorId===r.focus.actorId &&
+          r.shown.seatId===r.focus.seatId && r.names?.some(n=>n.actorId===r.shown.actorId && n.seatId===r.shown.seatId && n.name==='A')) return r;
+      },'rendered root mist gift nameplate');
+      await overlay.screenshot({path:join(out,'gift-root-nameplate.png')});
+      await ack();
+      note('root-mist-gift',{focus:shown.focus,shown:shown.shown,names:shown.names,camera:shown.position,
+        phase:shown.phase,renderMs:shown.renderMs,ack:gateway.acknowledged,sequence:gateway.sequence,atmosphere:shown.atmosphere});
+      await writeFrames('live');
+    } else if(mode==='r1') {
       const checkpoints=baseline?[[5,'HERO_WIDE_TREE_REFLECTION']]:[[5,'HERO_WIDE'],[17,'COMMUNITY'],
         [27,'LOW_WATER_KOI'],[40,'AERIAL_RING'],[51,'UNDER_TREE_GOLD'],[61,'FAR_ATMOSPHERE']];
       let total=0;
@@ -338,9 +366,10 @@ try {
       const r=await read();
       if(r.labels?.fallback?.startsWith('D')) unseated=true;
       if(r.blocked) throw Error('blocked gift path');
-      if(r.mode==='GIFT_FOCUS' && r.focus && visits.at(-1)?.request!==r.focus.requestId){
+      if(r.mode==='GIFT_FOCUS' && r.focus && visits.at(-1)?.request!==r.focus.requestId &&
+        (!celestial || r.shown?.request===r.focus.requestId && r.shown.actorId===r.focus.actorId && r.shown.seatId===r.focus.seatId)){
         visits.push({name:r.focus.name,actor:r.focus.actorId,seat:r.focus.seatId,request:r.focus.requestId});
-        note('focus',{...visits.at(-1),phase:r.phase,names:r.names,fx:r.labels?.fx});
+        note('focus',{...visits.at(-1),phase:r.phase,names:r.names,fx:r.labels?.fx,...(celestial && {shown:r.shown})});
         await overlay.screenshot({path:join(out,'gift-'+visits.length+'-'+r.focus.name+'.png')});
       }
       if(r.mode==='CINE_RETURN' && !addedReturnGift){
@@ -404,6 +433,10 @@ try {
     }
   }
   assert.deepEqual(errors,[]);
+  if (celestial) {
+    const diagnostics=await overlay.evaluate(()=>window.viewerReport.errors);
+    assert.deepEqual(diagnostics,mode==='quick' && !rootMistGift?['webglcontextlost']:[]);
+  }
   note('complete',{mode,revision:ready.revision});
 } catch(error) {
   note('failed',{message:error.message});

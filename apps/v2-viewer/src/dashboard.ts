@@ -4,7 +4,7 @@ import { dashboardPresence, type PresenceDiagnostics } from './dashboard-presenc
 import { dashboardAudio } from './dashboard-audio.ts';
 import { readAudioSnapshot, validAudioApplied, type AudioApplied, type AudioSnapshot } from './live-audio-settings.ts';
 import { GatewayError, postGateway, readSettings } from './live-api.ts';
-import { choices, validWorldApplied, type WorldApplied, type LiveSettings, type SettingsSnapshot } from './live-settings.ts';
+import { choices, visualSettingsIssue, validWorldApplied, type WorldApplied, type LiveSettings, type SettingsSnapshot } from './live-settings.ts';
 import { reasons, type LiveCounters } from './live-receiver.ts';
 
 type Status = {
@@ -22,6 +22,7 @@ const fields = element<HTMLFieldSetElement>('settings-fields');
 const groupFields: [string, (keyof LiveSettings)[]][] = [
   ['Cảnh 3D', ['profile', 'tree', 'look', 'botanicals', 'density', 'environment', 'diversity', 'seats']],
   ['Hiệu ứng', ['ambience', 'fx', 'presence', 'chatbubbles', 'gifticons', 'blessing']],
+  ['Bầu trời và sương · QUALITY', ['celestial', 'rootMist', 'mountainMist']],
   ['Camera', ['shots', 'seed']],
 ];
 const labels: Record<keyof LiveSettings, string> = {
@@ -29,11 +30,13 @@ const labels: Record<keyof LiveSettings, string> = {
   diversity: 'Đa dạng nhân vật', seats: 'Bố cục ghế', ambience: 'Không khí', fx: 'Hiệu ứng cảnh',
   presence: 'Tên phía trên đầu', chatbubbles: 'Bong bóng chat', gifticons: 'Biểu tượng quà',
   blessing: 'Hiệu ứng lời chúc', shots: 'Tuyến camera', seed: 'Seed camera',
+  celestial: 'Trời đêm và pha trăng', rootMist: 'Sương gốc cây', mountainMist: 'Sương núi xa',
 };
 const optionLabels: Record<string, string> = { eco: 'ECO', quality: 'QUALITY', r18a: 'R18a', lush: 'Dày theo cụm', r17b: 'R17B', r16: 'R16',
   twilight: 'Chuyển cảnh chiều tối', dusk: 'Tím-xanh', pink: 'Hồng', gold: 'Vàng', legacy: 'Ánh sáng gốc',
   on: 'Bật', off: 'Tắt', rings: 'Vòng đồng tâm', default: 'Mặc định', rich: 'Tăng hạt và sương', hero: 'Góc hero',
-  cinematic: 'Cinematic Rotation · QUALITY' };
+  cinematic: 'Cinematic Rotation · QUALITY', crescent: 'Trăng lưỡi liềm', gibbous: 'Trăng khuyết gần tròn',
+  full: 'Trăng tròn', existing: 'Hiện tại', enhanced: 'Tăng cường', subtle: 'Nhẹ' };
 const inputs = new Map<keyof LiveSettings, HTMLInputElement | HTMLSelectElement>();
 for (const [name, keys] of groupFields) {
   const group = document.createElement('section');
@@ -52,9 +55,10 @@ for (const [name, keys] of groupFields) {
       inputs.set(key, input);
     } else {
       const select = document.createElement('select');
+      select.name = key;
       for (const value of choices[key]) {
-      select.add(new Option(key === 'density' && value === 'legacy' ? 'Mặc định' : optionLabels[value], value));
-    }
+        select.add(new Option(key === 'density' && value === 'legacy' ? 'Mặc định' : optionLabels[value], value));
+      }
       label.append(select);
       inputs.set(key, select);
     }
@@ -150,8 +154,14 @@ function render(state?: Status) {
   disconnect.disabled = state?.receiver !== 'overlay' || !state.canDisconnect || busy;
   const quality = inputs.get('profile')?.value === 'quality';
   cinematicOption.disabled = !quality;
-  save.disabled = !available || (!dirty && !desired?.warning) || (!quality && inputs.get('shots')?.value === 'cinematic');
-  save.title = !quality && inputs.get('shots')?.value === 'cinematic' ? 'Cinematic Rotation yêu cầu QUALITY.' : '';
+  const issue = visualSettingsIssue(Object.fromEntries([...inputs].map(([key, input]) => [key, input.value])));
+  save.disabled = !available || (!dirty && !desired?.warning) || !!issue;
+  save.title = issue ? {
+    QUALITY_REQUIRED: 'Cinematic Rotation và hiệu ứng bầu trời, sương mới yêu cầu QUALITY.',
+    TWILIGHT_REQUIRED: 'Trời đêm yêu cầu một chế độ ánh sáng chiều tối hoặc vàng.',
+    FX_REQUIRED: 'Sương gốc cây tăng cường yêu cầu Hiệu ứng cảnh.',
+    B9_REQUIRED: 'Sương núi xa yêu cầu Cá koi và cảnh quan B9.',
+  }[issue] : '';
   apply.disabled = !pending || !state?.canApply || dirty || busy;
   reload.disabled = !available || !dirty;
 }

@@ -3,22 +3,32 @@ export const choices = {
   environment: ['off', 'on'], botanicals: ['on', 'off'], diversity: ['on', 'off'], seats: ['rings', 'default'],
   ambience: ['rich', 'default'], shots: ['hero', 'default', 'cinematic'], fx: ['on', 'off'], presence: ['on', 'off'],
   chatbubbles: ['on', 'off'], gifticons: ['on', 'off'], blessing: ['on', 'off'],
+  celestial: ['off', 'crescent', 'gibbous', 'full'], rootMist: ['existing', 'enhanced'], mountainMist: ['off', 'subtle'],
 } as const;
 
 export type LiveSettings = { [K in keyof typeof choices]: (typeof choices)[K][number] } & { seed: number };
 export type SettingsSnapshot = { revision: number; settings: LiveSettings; warning: '' | 'MISSING' | 'INVALID' };
+const atmosphereDefaults = { celestial: 'off', rootMist: 'existing', mountainMist: 'off' } as const;
 export const liveDefaults: Readonly<LiveSettings> = Object.freeze({
   profile: 'eco', tree: 'r17b', density: 'legacy', seed: 9, look: 'twilight', botanicals: 'on', diversity: 'on',
   environment: 'off', seats: 'rings', ambience: 'rich', shots: 'hero', fx: 'on', presence: 'on',
-  chatbubbles: 'on', gifticons: 'on', blessing: 'on',
+  chatbubbles: 'on', gifticons: 'on', blessing: 'on', ...atmosphereDefaults,
 });
+export function visualSettingsIssue(fields: Partial<Record<keyof LiveSettings, unknown>>) {
+  const c1 = fields.celestial !== 'off' || fields.rootMist === 'enhanced' || fields.mountainMist === 'subtle';
+  if (fields.profile !== 'quality' && (c1 || fields.shots === 'cinematic')) return 'QUALITY_REQUIRED';
+  if (fields.celestial !== 'off' && fields.look === 'legacy') return 'TWILIGHT_REQUIRED';
+  if (fields.rootMist === 'enhanced' && fields.fx === 'off') return 'FX_REQUIRED';
+  if (fields.mountainMist === 'subtle' && fields.environment !== 'on') return 'B9_REQUIRED';
+}
+
 export function validSettings(input: unknown): input is LiveSettings {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
   const fields = input as Record<string, unknown>;
   const seed = fields.seed;
   return Object.keys(fields).length === Object.keys(liveDefaults).length &&
     Object.hasOwn(fields, 'seed') && typeof seed === 'number' && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff &&
-    (fields.shots !== 'cinematic' || fields.profile === 'quality') &&
+    !visualSettingsIssue(fields) &&
     Object.entries(choices).every(([key, values]) => Object.hasOwn(fields, key) &&
       (values as readonly unknown[]).includes(fields[key]));
 }
@@ -26,7 +36,7 @@ export function validSettings(input: unknown): input is LiveSettings {
 export function migrateVisualSettings(value: unknown): LiveSettings | undefined {
   if (validSettings(value)) return value;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return;
-  const migrated = { density: 'legacy', environment: 'off', ...value };
+  const migrated = { density: 'legacy', environment: 'off', ...atmosphereDefaults, ...value };
   if (validSettings(migrated)) return migrated;
 }
 

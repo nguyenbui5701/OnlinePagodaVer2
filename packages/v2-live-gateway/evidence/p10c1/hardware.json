@@ -1,0 +1,21 @@
+﻿{
+    "cpu":  "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "ramBytes":  16948453376,
+    "adapters":  [
+                     {
+                         "Name":  "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+                         "DriverVersion":  "32.0.15.6590"
+                     },
+                     {
+                         "Name":  "Intel(R) UHD Graphics",
+                         "DriverVersion":  "27.20.100.9365"
+                     }
+                 ],
+    "os":  {
+               "Caption":  "Microsoft Windows 10 Home Single Language",
+               "Version":  "10.0.19045",
+               "BuildNumber":  "19045"
+           },
+    "node":  "v24.16.0",
+    "note":  "Native WebGL renderer reported Intel UHD. Adapter enumeration does not imply a test on the NVIDIA adapter."
+}

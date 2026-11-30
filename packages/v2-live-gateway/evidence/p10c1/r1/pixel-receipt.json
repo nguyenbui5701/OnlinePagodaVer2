@@ -1,0 +1,46 @@
+﻿{
+  "HERO_WIDE": {
+    "existingParity": true,
+    "affectedAreaRatio": 2.3772102161100195,
+    "reviewed": {
+      "region": [
+        194,
+        854,
+        543,
+        916
+      ],
+      "pixelsWithChannelDeltaOver4": 4581
+    },
+    "refined": {
+      "region": [
+        171,
+        828,
+        542,
+        934
+      ],
+      "pixelsWithChannelDeltaOver4": 10890
+    }
+  },
+  "UNDER_TREE_GOLD": {
+    "existingParity": true,
+    "affectedAreaRatio": 1.8195876288659794,
+    "reviewed": {
+      "region": [
+        101,
+        1017,
+        677,
+        1140
+      ],
+      "pixelsWithChannelDeltaOver4": 5626
+    },
+    "refined": {
+      "region": [
+        90,
+        977,
+        641,
+        1195
+      ],
+      "pixelsWithChannelDeltaOver4": 10237
+    }
+  }
+}

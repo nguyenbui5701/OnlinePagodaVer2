@@ -1,0 +1,50 @@
+{
+    "commands":  [
+                     "npm.cmd start",
+                     "npm.cmd run capture:p10b2"
+                 ],
+    "responses":  [
+                      {
+                          "route":  "/dashboard/",
+                          "status":  200
+                      },
+                      {
+                          "route":  "/overlay/",
+                          "status":  200
+                      },
+                      {
+                          "route":  "/status",
+                          "status":  200,
+                          "gatewayState":  "OFFLINE",
+                          "receiver":  null
+                      },
+                      {
+                          "route":  "/settings",
+                          "status":  200,
+                          "warning":  "MISSING",
+                          "revision":  1,
+                          "settings":  {
+                                           "profile":  "eco",
+                                           "tree":  "r17b",
+                                           "density":  "legacy",
+                                           "seed":  9,
+                                           "look":  "twilight",
+                                           "botanicals":  "on",
+                                           "diversity":  "on",
+                                           "environment":  "off",
+                                           "seats":  "rings",
+                                           "ambience":  "rich",
+                                           "shots":  "hero",
+                                           "fx":  "on",
+                                           "presence":  "on",
+                                           "chatbubbles":  "on",
+                                           "gifticons":  "on",
+                                           "blessing":  "on",
+                                           "celestial":  "off",
+                                           "rootMist":  "existing",
+                                           "mountainMist":  "off"
+                                       }
+                      }
+                  ],
+    "cleanup":  "Both local servers stopped after smoke check"
+}
