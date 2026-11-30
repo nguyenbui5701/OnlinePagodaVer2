@@ -1,0 +1,69 @@
+﻿{
+  "skyTimeParity": {
+    "changedPixels": 0,
+    "overThreshold4": 0,
+    "maxChannelDelta": 0,
+    "region": null
+  },
+  "worldMoonProjection": [
+    {
+      "name": "moon-full",
+      "centroid": [
+        634.2572396796056,
+        78.70271102895872
+      ],
+      "predictionErrorPx": 0.38193388034616466
+    },
+    {
+      "name": "moon-later",
+      "centroid": [
+        634.2572396796056,
+        78.70271102895872
+      ],
+      "predictionErrorPx": 0.38193388034616466
+    },
+    {
+      "name": "moon-translated",
+      "centroid": [
+        634.2572396796056,
+        78.70271102895872
+      ],
+      "predictionErrorPx": 0.38193388034616466
+    },
+    {
+      "name": "moon-yaw",
+      "centroid": [
+        536.4060295060937,
+        86.07729313662604
+      ],
+      "predictionErrorPx": 0.33898630561780024
+    }
+  ],
+  "litMoonPixels": {
+    "crescent": 741,
+    "gibbous": 2644,
+    "full": 3246
+  },
+  "rootMist": {
+    "changedPixels": 6544,
+    "overThreshold4": 4581,
+    "maxChannelDelta": 43,
+    "region": [
+      194,
+      854,
+      543,
+      916
+    ]
+  },
+  "mountainMist": {
+    "changedPixels": 5637,
+    "overThreshold4": 2994,
+    "maxChannelDelta": 25,
+    "region": [
+      204,
+      611,
+      414,
+      647
+    ]
+  }
+}

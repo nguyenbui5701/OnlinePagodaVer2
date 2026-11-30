@@ -1,0 +1,228 @@
+﻿{
+  "baseline": "0170657c8798ef022c33c9ff882dfcd272ee1ab2",
+  "execution": "17e88ec377887db3a0541703294dbe7ae5a7c174",
+  "files": [
+    {
+      "file": "b9/distant_terrain_eco.glb",
+      "bytes": 194156,
+      "sha256": "463c7d5d26b7217705533070640c259712fd1894356448f7168b17737caa23c3"
+    },
+    {
+      "file": "b9/distant_terrain_quality.glb",
+      "bytes": 449172,
+      "sha256": "1b4c279efa660505aa38cd3d6c7e596b5abab43f36869c397f602c551f31fa49"
+    },
+    {
+      "file": "b9/koi_kohaku_eco.glb",
+      "bytes": 68796,
+      "sha256": "38616f969f77610742767d997a396c79ff17ccac1bf9c093ca05ec2e87a2091a"
+    },
+    {
+      "file": "b9/koi_kohaku_quality.glb",
+      "bytes": 150560,
+      "sha256": "e565c0748913bd505d5f7a0e509798bd5fd1d0d5df48c9e4b612f683cfe6ab83"
+    },
+    {
+      "file": "b9/koi_sanke_eco.glb",
+      "bytes": 68796,
+      "sha256": "2da581fec72e6ff1e74bc6ae86e4afca50012759ec070b946dbbc3544b163f5d"
+    },
+    {
+      "file": "b9/koi_sanke_quality.glb",
+      "bytes": 150556,
+      "sha256": "7e3a55e405cbbd231bfefdf0d8d058d197683092d3a814a7c73dab764d655603"
+    },
+    {
+      "file": "b9/koi_yamabuki_eco.glb",
+      "bytes": 68800,
+      "sha256": "ee5581c83e61b177d1b62190e150f11e4c0e9cf9498523f0adf596c3eef93e2a"
+    },
+    {
+      "file": "b9/koi_yamabuki_quality.glb",
+      "bytes": 150564,
+      "sha256": "b44ea4827c1db509b408108297fd69d011f360604ac60c8eec2eb461ee9c293b"
+    },
+    {
+      "file": "p012b/lotus_bloom_p012b_eco.glb",
+      "bytes": 20924,
+      "sha256": "8dce16649f0dff541601047628ad7175f0b9ec028e7803b967cf2dee5efc0bd5"
+    },
+    {
+      "file": "p012b/lotus_bloom_p012b_quality.glb",
+      "bytes": 50004,
+      "sha256": "63edb12d02664a44ce4484b847ef07aeffab6a22a36cf44415b141f56804f0d0"
+    },
+    {
+      "file": "p012b/lotus_bud_p012b_eco.glb",
+      "bytes": 8552,
+      "sha256": "c442cc04c3b0094a920c2b86fb202233782d5076a97e1110a84b345df3f0d082"
+    },
+    {
+      "file": "p012b/lotus_bud_p012b_quality.glb",
+      "bytes": 20940,
+      "sha256": "fe62a2f9aeb166d0eadf758c75eb47950a9053d8f2149d2a66ceaf5007a05f1a"
+    },
+    {
+      "file": "p012d/meditator_female_cross_prayer_p05f.glb",
+      "bytes": 574608,
+      "sha256": "3ed6946640ed057868b64a9998b1c3a4bf30f28866b3e0c1de9a9ab55c5cc1a4"
+    },
+    {
+      "file": "p08/lotus_pad_01.glb",
+      "bytes": 262108,
+      "sha256": "80f572c35ab7cd9db98076b656fe3902d08c1a20e5d5f2149b2e78d7538cc0c9"
+    },
+    {
+      "file": "p08/meditator_male_cross_prayer_sidepart73_p07b1.glb",
+      "bytes": 589932,
+      "sha256": "4e8c8d082352d67d0eaf637df7973931442c724a0f7db598ea8fde8de3873097"
+    },
+    {
+      "file": "r16/sakura_hero.glb",
+      "bytes": 5055232,
+      "sha256": "c8db96966410bf34c9be2cbdce887bee3b051beab5c9dd4c2a3b99875dbb938c"
+    },
+    {
+      "file": "r16/sakura_hero_eco.glb",
+      "bytes": 1393492,
+      "sha256": "accd47de97af2af2bada3d8008abf2c16100edbc8045b306e6c2fac3ef0e8173"
+    },
+    {
+      "file": "r17b/sakura_hero_r17b.glb",
+      "bytes": 6981312,
+      "sha256": "1ed05dd2c0451364122e20999955dedb3be213305a59a45c61853013495f0267"
+    },
+    {
+      "file": "r17b/sakura_hero_r17b_eco.glb",
+      "bytes": 2149264,
+      "sha256": "3b7e87f61ed120a2c938e572e0d0fe2c858c6fbc8027657efe16c232906de770"
+    },
+    {
+      "file": "r18a/sakura_hero_r18a.glb",
+      "bytes": 7152368,
+      "sha256": "ff14eece4e43eba996a28bfdc8e7353693b4d0ab75911af2f0a61dbae57f35ab"
+    },
+    {
+      "file": "r18a/sakura_hero_r18a_eco.glb",
+      "bytes": 2229632,
+      "sha256": "1ed0f0bb658a045fba09267020feebab99824ee06423bb92577a8cd2d2e7c847"
+    }
+  ],
+  "assetSetsIdentical": true,
+  "layouts": {
+    "baseline": [
+      {
+        "shot": "HERO_WIDE",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "COMMUNITY",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "LOW_WATER_KOI",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "AERIAL_RING",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "UNDER_TREE_GOLD",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "FAR_ATMOSPHERE",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      }
+    ],
+    "all-on": [
+      {
+        "shot": "HERO_WIDE",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "COMMUNITY",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "LOW_WATER_KOI",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "AERIAL_RING",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "UNDER_TREE_GOLD",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "FAR_ATMOSPHERE",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      }
+    ],
+    "candidate-off": [
+      {
+        "shot": "HERO_WIDE",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "COMMUNITY",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "LOW_WATER_KOI",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "AERIAL_RING",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "UNDER_TREE_GOLD",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      },
+      {
+        "shot": "FAR_ATMOSPHERE",
+        "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245"
+      }
+    ]
+  },
+  "baselineMist": {
+    "points": 21,
+    "pixelCap": 150,
+    "height": [
+      0.12,
+      1.65
+    ]
+  },
+  "candidateTerrainBounds": {
+    "Middle_hills": {
+      "isBox3": true,
+      "min": {
+        "x": -167.05949418259587,
+        "y": -0.8500000238418579,
+        "z": -158.82247728638828
+      },
+      "max": {
+        "x": 165.79147674998384,
+        "y": 18.331140518188477,
+        "z": 167.61247007013645
+      }
+    },
+    "Far_ridges": {
+      "isBox3": true,
+      "min": {
+        "x": -237.25027183663613,
+        "y": -0.8500000238418579,
+        "z": -225.11125950327587
+      },
+      "max": {
+        "x": 233.10356505532917,
+        "y": 27.072795867919922,
+        "z": 232.48068335457472
+      }
+    }
+  }
+}

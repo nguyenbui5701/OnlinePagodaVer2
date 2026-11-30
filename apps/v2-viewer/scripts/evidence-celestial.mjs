@@ -5,7 +5,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { moonDirection } from '../src/celestial.ts';
 import { createRotationRoute } from '../src/cinematic-rotation.ts';
 
 const out = resolve(process.env.C1_OUTPUT ?? '../../packages/v2-live-gateway/evidence/p10c1');
@@ -34,6 +35,9 @@ try {
   browser=await chromium.launch({channel:'msedge',headless:false,args:['--disable-features=CalculateNativeWinOcclusion']});
   receipts.browser=browser.version();
   const page=await browser.newPage({viewport,deviceScaleFactor:1});
+  const cdp=await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(({name,value})=>[name,value]));
   page.on('pageerror', err=>receipts.errors.push(err.message));
   const capture = (name) => page.screenshot({path:resolve(out,name+'.png')});
   async function open(port,settings) {
@@ -75,6 +79,7 @@ try {
     ['all-on',5199,on],
     ['candidate-off',5199,{}],
   ];
+  const baselineImages = new Map();
   for (const [name,port,settings] of sides) {
     await open(port,settings);
     const series=[];
@@ -88,8 +93,12 @@ try {
       assert.deepEqual(asset,expectedAsset);
       assert.deepEqual(report.pair,base.pair);
       assert.deepEqual(report.botanicals,base.botanicals);
-      if (images && name !== 'candidate-off') await capture(name+'-'+shot);
-      if (images && name === 'candidate-off' && shot === 'HERO_WIDE') await capture(name+'-'+shot);
+      if (images && name === 'baseline') baselineImages.set(shot,await capture(name+'-'+shot));
+      if (images && name === 'all-on') await capture(name+'-'+shot);
+      if (images && name === 'candidate-off') {
+        const screenshot = shot === 'HERO_WIDE' ? await capture(name+'-'+shot) : await page.screenshot();
+        assert(screenshot.equals(baselineImages.get(shot)),'C1 OFF pixel parity for '+shot);
+      }
       series.push({shot,time,pose,report});
     }
     receipts.runs[name]={series};
@@ -109,6 +118,25 @@ try {
       receipts.runs[name]=await step(time,pose);
       await capture(name);
     }
+    receipts.offParity = { identicalPng: [...baselineImages.keys()] };
+    await open(5199,{celestial:'full'});
+    const translatedPose={...moonPose,position:moonPose.position.map((v,i)=>i===0?v+.65:v),
+      target:moonPose.target.map((v,i)=>i===0?v+.65:v)};
+    const yawPose={...moonPose,target:moonPose.target.map((v,i)=>i===0?v+3.5:v)};
+    const anchoring=[];
+    for (const [name,time,pose] of [
+      ['moon-full',0,moonPose], ['moon-later',60,moonPose], ['moon-translated',60,translatedPose], ['moon-yaw',60,yawPose],
+    ]) {
+      await step(time,pose);
+      if (name!=='moon-full') await capture(name);
+      const camera=new PerspectiveCamera(pose.fov,720/1280,.05,500);
+      camera.position.fromArray(pose.position);
+      camera.lookAt(new Vector3().fromArray(pose.target));
+      camera.updateMatrixWorld();
+      const p=camera.position.clone().addScaledVector(moonDirection,120).project(camera);
+      anchoring.push({name,time,pose,expectedMoonPx:[(1+p.x)*360,(1-p.y)*640]});
+    }
+    receipts.anchoring=anchoring;
     await page.route('**/distant_terrain_quality.glb',route=>route.fulfill({status:404}));
     await open(5199,on);
     const missing=await step(0);
@@ -123,6 +151,7 @@ try {
     const samples=[];
     for (const phase of [5,28,42,52,62]) {
       const pose=fixed(phase);
+      const start=await metrics();
       const data=await page.evaluate(async ({pose,phase})=>{
         const samples=[];
         const begin=performance.now();
@@ -144,7 +173,9 @@ try {
         return {phase,samples,errors:window.viewerReport.errors};
       },{pose,phase});
       assert.deepEqual(data.errors,[]);
-      samples.push(data);
+      const end=await metrics();
+      samples.push({...data,rendererTaskMs:(end.TaskDuration-start.TaskDuration)*1000,
+        rendererTimeMs:(end.Timestamp-start.Timestamp)*1000,heapBytes:end.JSHeapUsedSize});
     }
     (receipts.runs[name].bench ??= []).push(samples);
   }

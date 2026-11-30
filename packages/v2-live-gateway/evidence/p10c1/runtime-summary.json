@@ -1,0 +1,113 @@
+﻿{
+  "execution": "17e88ec377887db3a0541703294dbe7ae5a7c174",
+  "quality": {
+    "profile": "quality",
+    "tree": "r18a",
+    "look": "gold",
+    "botanicals": "on",
+    "density": "lush",
+    "environment": "on",
+    "diversity": "on",
+    "seats": "rings",
+    "ambience": "rich",
+    "fx": "on",
+    "presence": "on",
+    "chatbubbles": "on",
+    "gifticons": "on",
+    "blessing": "on",
+    "celestial": "full",
+    "rootMist": "enhanced",
+    "mountainMist": "subtle",
+    "shots": "cinematic",
+    "seed": 9
+  },
+  "layoutSha256": "5e060728a512ba8985393db5ba2e9cbb88041912b0bb90b40256ee600e8a9245",
+  "treeSha256": "ff14eece4e43eba996a28bfdc8e7353693b4d0ab75911af2f0a61dbae57f35ab",
+  "renderSamples": 5739,
+  "cycles": {
+    "event": "cycles",
+    "ms": 145629,
+    "shots": [
+      "HERO_WIDE",
+      "COMMUNITY",
+      "LOW_WATER_KOI",
+      "AERIAL_RING",
+      "UNDER_TREE_GOLD",
+      "FAR_ATMOSPHERE"
+    ],
+    "from": 0.11120000000000005,
+    "to": 137.19770000000136,
+    "gap": 137.08650000000137
+  },
+  "video": {
+    "event": "video",
+    "ms": 175150,
+    "width": 720,
+    "height": 1280,
+    "duration": "142.495000"
+  },
+  "gifts": {
+    "event": "gifts-verified",
+    "ms": 35173,
+    "visits": [
+      {
+        "name": "A",
+        "actor": "demo-1795869519640-actor-1",
+        "seat": "seat-1",
+        "request": "demo-1795869519640-gift-1"
+      },
+      {
+        "name": "B",
+        "actor": "demo-1795869519640-actor-2",
+        "seat": "seat-2",
+        "request": "demo-1795869519640-gift-2"
+      },
+      {
+        "name": "C",
+        "actor": "demo-1795869519640-actor-3",
+        "seat": "seat-3",
+        "request": "demo-1795869519640-gift-3"
+      },
+      {
+        "name": "A",
+        "actor": "demo-1795869519640-actor-1",
+        "seat": "seat-1",
+        "request": "demo-1795869519640-gift-5"
+      }
+    ],
+    "unseated": true,
+    "count": 5,
+    "ack": 9,
+    "pausedAt": 2.1461,
+    "resumed": 2.709161408333333,
+    "voices": [
+      "seat-1",
+      "seat-2",
+      "seat-3",
+      "seat-1"
+    ]
+  },
+  "background": {
+    "event": "background",
+    "ms": 43547,
+    "from": 2.7213470749999993,
+    "hidden": 2.7213470749999993,
+    "resumed": 3.0596999999999963,
+    "pcm": {
+      "rms": 0.0051294193184331345,
+      "context": "running",
+      "time": 34.13066666666667
+    },
+    "ack": 10,
+    "ownerRetained": true,
+    "launches": 1,
+    "voices": 4,
+    "nonSpatialChimes": 1
+  },
+  "recovery": {
+    "event": "webgl-recovered",
+    "ms": 44516,
+    "restores": 1,
+    "ownerRetained": true
+  }
+}
