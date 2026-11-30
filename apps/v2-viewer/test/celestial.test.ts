@@ -48,7 +48,13 @@ test('enhanced root mist keeps baseline points and gift fade with bounded low ad
   const added = enhanced.points.geometry.getAttribute('position');
   assert.equal(enhanced.count - old.count, 12);
   assert.deepEqual(added.array.slice(0,base.array.length),base.array);
-  for (let i = old.count; i < enhanced.count; i++) assert(added.getY(i) >= .4 && added.getY(i) < 1.08);
+  const layers = enhanced.points.geometry.getAttribute('rootLayer');
+  assert.deepEqual(Array.from(layers.array.slice(old.count)),[1,1,1,1,1,1,2,2,2,2,2,2]);
+  for (let i = old.count; i < enhanced.count; i++) {
+    const radius = Math.hypot(added.getX(i),added.getZ(i));
+    assert(layers.getX(i) === 1 ? radius >= 2.6 && radius <= 3 : radius >= 4.49 && radius <= 4.83);
+    assert(added.getY(i) >= .36 && added.getY(i) < .9);
+  }
   enhanced.update(42,true);
   assert.equal(enhanced.points.material.uniforms.giftFade.value,.52);
   assert.equal(enhanced.points.material.depthWrite,false);

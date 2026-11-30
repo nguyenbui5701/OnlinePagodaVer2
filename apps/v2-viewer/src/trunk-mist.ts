@@ -14,12 +14,14 @@ export function createTrunkMist(tree: Vector3, profile: Profile, pond = false, e
   });
   const enhancedCount = enhanced ? 12 : 0;
   for (let i = 0; i < enhancedCount; i++) {
-    const angle = i * 2.399963;
-    const radius = 2.5 + (i % 4) * .86;
-    samples.push([Math.sin(angle) * radius, .43 + i % 3 * .32, Math.cos(angle) * radius]);
+    const outer = i >= 6;
+    const angle = (i % 6) * Math.PI / 3 + (outer ? Math.PI / 6 : 0);
+    const radius = (outer ? 4.5 : 2.65) + i % 3 * .16;
+    const height = (outer ? .37 : .67) + i % 3 * .11;
+    samples.push([Math.sin(angle) * radius, height, Math.cos(angle) * radius]);
   }
-  if (enhanced) geometry.setAttribute('rootWisp',
-    new Float32BufferAttribute(samples.map((_, i) => Number(i >= baselineCount)), 1));
+  if (enhanced) geometry.setAttribute('rootLayer',
+    new Float32BufferAttribute(samples.map((_, i) => i < baselineCount ? 0 : i < baselineCount + 6 ? 1 : 2), 1));
   geometry.setAttribute('position', new Float32BufferAttribute(samples.flat(), 3));
   const uniforms = { elapsed: { value: 0 }, pixelCap: { value: pixelCap }, giftFade: { value: 1 } };
   const material = new ShaderMaterial({
@@ -31,16 +33,21 @@ export function createTrunkMist(tree: Vector3, profile: Profile, pond = false, e
       varying float fogAlpha;
       varying float phase;
       #ifdef ENHANCED
-        attribute float rootWisp;
-        varying float wisp;
+        attribute float rootLayer;
+        varying float mistLayer;
       #endif
       void main() {
         phase = position.x * 2.1 + position.z * 1.8;
         vec3 p = position + vec3(.75 * sin(elapsed * .20 + phase), .18 * sin(elapsed * .33 + phase), .62 * cos(elapsed * .18 + phase));
         #ifdef ENHANCED
-          wisp = rootWisp;
-          vec2 radial = normalize(position.xz) * .75 * sin(elapsed*.14+phase);
-          p = mix(p, position + vec3(radial.x,.10*sin(elapsed*.20+phase),radial.y), wisp);
+          mistLayer = rootLayer;
+          if (rootLayer > .5) {
+            vec2 radial = normalize(position.xz);
+            vec2 tangent = vec2(-radial.y, radial.x);
+            float drift = .40 + .48 * sin(elapsed * .16 + phase);
+            vec2 shift = radial * drift + tangent * .50 * sin(elapsed * .12 + phase);
+            p = position + vec3(shift.x, .10 * sin(elapsed * .17 + phase), shift.y);
+          }
         #endif
         vec4 view = modelViewMatrix * vec4(p, 1.0);
         float depth = -view.z;
@@ -53,8 +60,12 @@ export function createTrunkMist(tree: Vector3, profile: Profile, pond = false, e
           fogAlpha *= (farBank ? .49 : .79) * giftFade;
         #endif
         #ifdef ENHANCED
-          gl_PointSize = mix(gl_PointSize,min(gl_PointSize,115.0),wisp);
-          fogAlpha = mix(fogAlpha,.38 * giftFade * smoothstep(5.0,11.0,depth) * (1.0-smoothstep(41.0,90.0,depth)),wisp);
+          if (rootLayer > .5) {
+            bool outer = rootLayer > 1.5;
+            gl_PointSize = min(gl_PointSize * 1.16, outer ? 144.0 : 148.0);
+            fogAlpha = (outer ? .39 : .56) * giftFade * smoothstep(5.0,11.0,depth) *
+              (1.0-smoothstep(43.0,93.0,depth));
+          }
         #endif
       }
     `,
@@ -63,19 +74,32 @@ export function createTrunkMist(tree: Vector3, profile: Profile, pond = false, e
       varying float fogAlpha;
       varying float phase;
       #ifdef ENHANCED
-        varying float wisp;
+        varying float mistLayer;
       #endif
       void main() {
         vec2 uv = gl_PointCoord * 2.0 - 1.0;
         vec2 w = vec2(uv.x, uv.y * 2.5);
         #ifdef ENHANCED
-          w.y *= 1.0 + .42*wisp;
+          if (mistLayer > .5) {
+            // A broad translucent skirt under a softly curved, denser core.
+            float curve = .16 * sin(phase + uv.x * 2.7 + elapsed * .12);
+            vec2 core = vec2(uv.x, uv.y * 2.28 - curve);
+            vec2 skirt = (vec2(uv.x, uv.y * 2.16 + .24) + vec2(curve * .35,0.0)) * vec2(1.06,1.0);
+            float low = 1.0 - smoothstep(.03,.96,length(skirt));
+            float dense = 1.0 - smoothstep(.12,.93,length(core));
+            float grain = .83 + .17 * sin(uv.x * 5.1 + uv.y * 9.0 + phase + elapsed * .18);
+            float opacity = (dense * dense * .71 + low * low * .29) * grain * fogAlpha;
+            if (opacity < .008) discard;
+            gl_FragColor = vec4(.82,.69,.79,opacity);
+          } else
         #endif
-        float cloud = 1.0 - smoothstep(0.04, 1.0, length(w));
-        float bands = .72 + .28 * sin(w.x * 4.2 + w.y * 3.1 + phase + elapsed * .26);
-        float alpha = cloud * cloud * bands * fogAlpha;
-        if (alpha < .008) discard;
-        gl_FragColor = vec4(0.79, 0.62, 0.80, alpha);
+        {
+          float cloud = 1.0 - smoothstep(0.04, 1.0, length(w));
+          float bands = .72 + .28 * sin(w.x * 4.2 + w.y * 3.1 + phase + elapsed * .26);
+          float alpha = cloud * cloud * bands * fogAlpha;
+          if (alpha < .008) discard;
+          gl_FragColor = vec4(0.79, 0.62, 0.80, alpha);
+        }
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -104,8 +128,11 @@ export function createTrunkMist(tree: Vector3, profile: Profile, pond = false, e
         center.set(x + .75 * Math.sin(t * .20 + phase), y + .18 * Math.sin(t * .33 + phase),
           z + .62 * Math.cos(t * .18 + phase)).add(tree);
         if (i >= baselineCount) {
-          const shift = .75 * Math.sin(t * .14 + phase) / Math.hypot(x,z);
-          center.set(x * (1 + shift), y + .10 * Math.sin(t * .20 + phase), z * (1 + shift)).add(tree);
+          const radius = Math.hypot(x,z);
+          const drift = (.40 + .48 * Math.sin(t * .16 + phase)) / radius;
+          const tangent = .50 * Math.sin(t * .12 + phase) / radius;
+          center.set(x * (1 + drift) - z * tangent, y + .10 * Math.sin(t * .17 + phase),
+            z * (1 + drift) + x * tangent).add(tree);
         }
         if (frustum.containsPoint(center)) visible++;
       }

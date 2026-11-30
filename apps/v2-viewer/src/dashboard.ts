@@ -36,7 +36,7 @@ const optionLabels: Record<string, string> = { eco: 'ECO', quality: 'QUALITY', r
   twilight: 'Chuyển cảnh chiều tối', dusk: 'Tím-xanh', pink: 'Hồng', gold: 'Vàng', legacy: 'Ánh sáng gốc',
   on: 'Bật', off: 'Tắt', rings: 'Vòng đồng tâm', default: 'Mặc định', rich: 'Tăng hạt và sương', hero: 'Góc hero',
   cinematic: 'Cinematic Rotation · QUALITY', crescent: 'Trăng lưỡi liềm', gibbous: 'Trăng khuyết gần tròn',
-  full: 'Trăng tròn', existing: 'Hiện tại', enhanced: 'Tăng nhẹ', subtle: 'Nhẹ' };
+  full: 'Trăng tròn', existing: 'Hiện tại', enhanced: 'Tăng cường', subtle: 'Nhẹ' };
 const inputs = new Map<keyof LiveSettings, HTMLInputElement | HTMLSelectElement>();
 for (const [name, keys] of groupFields) {
   const group = document.createElement('section');

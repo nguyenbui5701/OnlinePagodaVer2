@@ -22,6 +22,8 @@ const mode = process.argv[2] || 'native';
 assert(['native','perf','quick','fallback','r1'].includes(mode));
 const baseline = process.argv.includes('--hero');
 const celestial = process.env.C1_CELESTIAL;
+const rootMistGift = process.argv.includes('--root-mist-gift');
+if (rootMistGift) assert(mode==='quick' && celestial && process.env.C0_OUTPUT);
 if (celestial) assert(process.env.C0_OUTPUT && !baseline && ['crescent','gibbous','full'].includes(celestial));
 const tree = process.env.C0_TREE || 'r18a';
 const missingTrees = (process.env.C0_MISSING_TREES || '').split(',').filter(Boolean);
@@ -291,7 +293,20 @@ try {
     await dashboard.reload();
     await overlay.bringToFront();
     note('seats-after-dashboard-reload',{ownerRetained:gateway.owner===owner,launches,occupied:gateway.presenceApplied.occupied,ack:gateway.acknowledged});
-    if(mode==='r1') {
+    if(rootMistGift) {
+      await wait(async()=> (await read()).phase>=52,'under-tree root mist gift phase',85000);
+      gift(11,'A');
+      const shown=await wait(async()=>{
+        const r=await read();
+        if(r.shown?.request && r.shown.request===r.focus?.requestId && r.shown.actorId===r.focus.actorId &&
+          r.shown.seatId===r.focus.seatId && r.names?.some(n=>n.actorId===r.shown.actorId && n.seatId===r.shown.seatId && n.name==='A')) return r;
+      },'rendered root mist gift nameplate');
+      await overlay.screenshot({path:join(out,'gift-root-nameplate.png')});
+      await ack();
+      note('root-mist-gift',{focus:shown.focus,shown:shown.shown,names:shown.names,camera:shown.position,
+        phase:shown.phase,renderMs:shown.renderMs,ack:gateway.acknowledged,sequence:gateway.sequence,atmosphere:shown.atmosphere});
+      await writeFrames('live');
+    } else if(mode==='r1') {
       const checkpoints=baseline?[[5,'HERO_WIDE_TREE_REFLECTION']]:[[5,'HERO_WIDE'],[17,'COMMUNITY'],
         [27,'LOW_WATER_KOI'],[40,'AERIAL_RING'],[51,'UNDER_TREE_GOLD'],[61,'FAR_ATMOSPHERE']];
       let total=0;
@@ -419,7 +434,7 @@ try {
   assert.deepEqual(errors,[]);
   if (celestial) {
     const diagnostics=await overlay.evaluate(()=>window.viewerReport.errors);
-    assert.deepEqual(diagnostics,mode==='quick'?['webglcontextlost']:[]);
+    assert.deepEqual(diagnostics,mode==='quick' && !rootMistGift?['webglcontextlost']:[]);
   }
   note('complete',{mode,revision:ready.revision});
 } catch(error) {
