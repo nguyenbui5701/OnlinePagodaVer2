@@ -1,0 +1,13 @@
+﻿execution=2328ef636a319632cb2b5f306d816a4a2cbb6875
+command=node --test packages/v2-live-gateway/test/discover-live-voice.test.mjs
+✔ uses the documented installed venv and WinGet FFmpeg when startup has no overrides (5.842ms)
+✔ explicit disable bypasses probing, and explicit unavailable dependency uses generic (0.2541ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 100.6146
+exit=0

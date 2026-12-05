@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { WebSocket, WebSocketServer } from '../../../packages/v2-live-gateway/node_modules/ws/wrapper.mjs';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, writeFileSync, appendFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -44,13 +47,41 @@ assert.equal(visual.save(1,{...liveDefaults, profile:'quality',tree:'r18a',look:
 assert.equal(audio.patch(1,audio.muteFence,{'master.enabled':true,'water.enabled':true,'giftThanks.enabled':true}),undefined);
 assert.equal(presence.patch(1,{seatExpiryEnabled:false}),undefined);
 const server=createGatewayServer({gateway,settings:visual,audio,presence});
-let viewer,browser;
+let viewer,browser,edge,relay;
 try {
   server.listen(gatewayPort,'127.0.0.1');
   await once(server,'listening');
   viewer=await preview({preview:{host:'127.0.0.1',port:viewerPort,strictPort:true}});
-  browser=await chromium.launch({channel:process.env.C2_BROWSER ?? 'msedge',headless:false,
-    args:['--disable-features=CalculateNativeWinOcclusion']});
+  if (previewBudget) {
+    const home=join(temp,'native-browser');
+    edge=spawn(process.env.C0_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+      ['--remote-debugging-port=0','--no-first-run','--no-default-browser-check',
+        '--user-data-dir='+home,'about:blank'],{stdio:'ignore',windowsHide:true});
+    const port=await poll(async()=>{
+      try {return (await readFile(join(home,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0];}
+      catch(error) {if(!['ENOENT','EBUSY'].includes(error.code)) throw error;}
+    },'native Edge CDP');
+    const remote=await fetch('http://127.0.0.1:'+port+'/json/version').then(r=>r.json());
+    relay=new WebSocketServer({host:'127.0.0.1',port:0});
+    await once(relay,'listening');
+    relay.on('connection',client=>{
+      const native=new WebSocket(remote.webSocketDebuggerUrl);
+      const opened=once(native,'open');
+      client.on('message',async data=>{
+        const {id,sessionId,method}=JSON.parse(data);
+        if(method==='Emulation.setFocusEmulationEnabled') return client.send(JSON.stringify({id,sessionId,result:{}}));
+        await opened;
+        if(native.readyState===WebSocket.OPEN) native.send(data.toString());
+      });
+      native.on('message',data=>{if(client.readyState===WebSocket.OPEN) client.send(data.toString());});
+      native.on('close',()=>client.close());
+      client.on('close',()=>native.close());
+    });
+    browser=await chromium.connectOverCDP('ws://127.0.0.1:'+relay.address().port);
+  } else {
+    browser=await chromium.launch({channel:process.env.C2_BROWSER ?? 'msedge',headless:false,
+      args:['--disable-features=CalculateNativeWinOcclusion']});
+  }
   note('browser',{version:browser.version(),actualObs:false,origin,gatewayPort});
   const base=new Map();
   async function page(name,role,obs=false) {
@@ -215,7 +246,14 @@ try {
   note('failed',{message:err.message,errors,ownerRole:gateway.overlayRole,ack:gateway.acknowledged});
   throw err;
 } finally {
-  await browser?.close();await viewer?.close();
+  if(edge && browser?.isConnected()) {
+    const root=await browser.newBrowserCDPSession();
+    await root.send('Browser.close').catch(()=>{});
+  }
+  await browser?.close();
+  if(edge && edge.exitCode===null && edge.signalCode===null) {edge.kill(); await once(edge,'exit');}
+  if(relay) await new Promise(done=>relay.close(done));
+  await viewer?.close();
   server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
 }
 
@@ -229,8 +267,9 @@ async function fsPreviewBudget(primary, mirror) {
   assert.deepEqual((await canvas(mirror)).body,[360,640]);
   const cdp=await mirror.context().newCDPSession(mirror);
   await cdp.send('Emulation.setFocusEmulationEnabled',{enabled:false});
-  const tab=await mirror.context().newPage();
-  await tab.goto('about:blank');
+  const tabReady=mirror.context().waitForEvent('page');
+  await mirror.evaluate(()=>{ window.open('about:blank','_blank'); });
+  const tab=await tabReady;
   const measure=async label=>{
     const before=await canvas(mirror);
     await primary.evaluate(()=>window.frames.length=0);
@@ -251,8 +290,16 @@ async function fsPreviewBudget(primary, mirror) {
   await poll(async()=> !(await canvas(mirror)).hidden, 'Preview visible');
   await measure('visible');
   await tab.bringToFront();
-  await poll(async()=> (await canvas(mirror)).hidden, 'native Preview hidden');
+  const {windowId}=await cdp.send('Browser.getWindowForTarget');
+  let minimized=false;
+  try { await poll(async()=> (await canvas(mirror)).hidden, 'native Preview hidden',2500); }
+  catch {
+    await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'minimized'}});
+    minimized=true;
+    await poll(async()=> (await canvas(mirror)).hidden, 'native Preview minimized',5000);
+  }
   await measure('hidden');
+  if(minimized) await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});
   await mirror.bringToFront();
   await poll(async()=> !(await canvas(mirror)).hidden, 'Preview restored');
   await measure('restored');

@@ -1,0 +1,47 @@
+[
+  {
+    "path": "README.md",
+    "bytes": 3368,
+    "sha256": "41e0560591c880eb4483e1bd3156571dc28ea706733e6b1824abb4e5f9db003e"
+  },
+  {
+    "path": "build.log.txt",
+    "bytes": 1577,
+    "sha256": "b42d13a3f634f717b182d5d888065c3ae3c47042239891bea951f58d45ee7227"
+  },
+  {
+    "path": "first-browser-attempt.jsonl",
+    "bytes": 2153,
+    "sha256": "1bf8da872fb5925c7a558763469929624e2dde6a731683fd1779263024db3066"
+  },
+  {
+    "path": "focused-tests.log.txt",
+    "bytes": 449,
+    "sha256": "266eb7a8f7b96043cd6b265f20e533ec8f1e49e1c0bed7c9a6246f09c79b78cc"
+  },
+  {
+    "path": "hash-evidence.mjs",
+    "bytes": 938,
+    "sha256": "5dd37c884b37edcd97094c37de6e9a2691c7360630f6613bcf23ded11d141b82"
+  },
+  {
+    "path": "launcher-smoke.jsonl",
+    "bytes": 207,
+    "sha256": "661741ff97da3fb88fdd70bed9fabae94e2a987fc9a17c093f2c6ba850742b63"
+  },
+  {
+    "path": "preview-budget.jsonl",
+    "bytes": 8000,
+    "sha256": "6287c2e085194d4492be441380d036b293ef2a4a68aae859b7dcd00816e05d60"
+  },
+  {
+    "path": "second-browser-attempt.jsonl",
+    "bytes": 2381,
+    "sha256": "1f728a48ad6c3fb8d6cdab62b9333a6f5aa8c8b7b5b6fdebc66077433148704a"
+  },
+  {
+    "path": "voice-probes.jsonl",
+    "bytes": 292,
+    "sha256": "4c52f4b3c6fd49a5b7c9065c901dc3b813154fdec404634b85dc62d7b59eafb8"
+  }
+]

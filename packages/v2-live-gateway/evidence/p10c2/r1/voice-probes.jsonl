@@ -1,0 +1,3 @@
+﻿{"case":"auto-detect installed documented venv","state":"READY","gtts":"2.5.4","ffmpeg":"local filter verified","provider":"NOT_PROBED"}
+{"case":"invalid explicit Python","state":"MISSING","operator":"generic thanks"}
+{"case":"explicit disable","state":"DISABLED","provider":"NOT_PROBED"}
