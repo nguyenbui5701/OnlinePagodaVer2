@@ -17,6 +17,8 @@ import { readPresenceSnapshot } from '../../../packages/v2-events/src/presence.t
 import { readAudioSnapshot } from './live-audio-settings.ts';
 import { createLiveControls, updateLiveReport } from './live-controls.ts';
 import { createLiveReceiver } from './live-receiver.ts';
+import { createOverlayMirror } from './overlay-mirror.ts';
+import { emptyPresentation, framePresentation, type OverlayFrame } from './overlay-frame.ts';
 import { overlayContext } from './overlay-context.ts';
 import { idleGap } from './audio/idle-blessing.ts';
 import { loadIdleCorpus } from './audio/idle-corpus.ts';
@@ -91,8 +93,8 @@ const enableBotanicals = !comparison && botanicalsEnabled(crowd, query.get('bota
 const liveOperator = liveRequested && !manual && frozenAt === undefined;
 const liveAudio = !!overlaySettings && liveOperator;
 const audioRequested = liveAudio || (query.get('audio') === 'on' && !manual && !comparison && !liveRequested && frozenAt === undefined);
-const driver = new SliceDriver(liveOperator ? 'live' : liveRequested ? 'offline' : scenario,
-  scenario === 'community' ? presenceDemo(chatBubbles, giftIcons) : [], audioRequested, !!overlaySettings);
+let driver = overlaySettings ? undefined : new SliceDriver(liveOperator ? 'live' : liveRequested ? 'offline' : scenario,
+  scenario === 'community' ? presenceDemo(chatBubbles, giftIcons) : [], audioRequested);
 const director = new SliceCamera();
 const seed = parseCinematicSeed(query.get('seed'));
 if (query.get('clean') === '1') document.body.classList.add('clean');
@@ -128,7 +130,8 @@ async function boot() {
   const abort = new AbortController();
   const scene = new Scene();
   const camera = new PerspectiveCamera(capture.fov, captureWidth / captureHeight, capture.near, capture.far);
-  renderer.setPixelRatio(1);
+  let lightweightPreview = overlaySettings?.role === 'mirror';
+  renderer.setPixelRatio(lightweightPreview ? .5 : 1);
   renderer.setSize(captureWidth, captureHeight, false);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = AgXToneMapping;
@@ -171,7 +174,7 @@ async function boot() {
   let r18Fill: ReturnType<typeof addR18WarmFill> | undefined;
   let world: import('./live-settings.ts').WorldApplied | undefined;
 
-  let req = 0;
+  let req: number | undefined;
   let lost = false;
   let disposed = false;
   let sakura: Awaited<ReturnType<typeof loadSakura>> | undefined;
@@ -192,10 +195,14 @@ async function boot() {
   let shownFocus: { request: string; actorId: string; seatId: string } | undefined;
   let disposeLive: (() => void) | undefined;
   let overlayReceiver: ReturnType<typeof createLiveReceiver> | undefined;
+  const mirror = overlaySettings && createOverlayMirror(overlaySettings.revision, () => !driver, report);
   let overlayAttached = false;
+  let frameSequence = 0, viewRevision = 0;
+  let cameraFrame: Pick<OverlayFrame,'eye'|'aim'|'fov'|'phase'|'shot'> | undefined;
   function reportRendererReady(ready: boolean) {
-    if (!overlayReceiver || !overlaySettings) return;
+    if (!overlaySettings) return;
     report.overlayRendererReady = ready;
+    if (!overlayReceiver) return;
     overlayReceiver.setRendererReady(ready);
     if (ready && !overlayAttached) {
       overlayAttached = true;
@@ -203,8 +210,7 @@ async function boot() {
       void overlayReceiver.attach(overlaySettings.revision);
     }
   }
-  const audio = audioRequested
-    ? new AudioManager(timing.focusHoldMs, () => start === undefined ? -1 : Math.floor(performance.now() - start), {
+  const makeAudio = () => new AudioManager(timing.focusHoldMs, () => start === undefined ? -1 : Math.floor(performance.now() - start), {
       live: liveAudio,
       prepareLive: liveAudio ? (identity, signal) => {
         if (!overlayReceiver) throw new Error('voice-session');
@@ -213,8 +219,8 @@ async function boot() {
       idle: liveAudio ? { seed } : query.get('idlevoice') === 'on' ? { seed, gap: idleGap(query.get('idlegap')) } : undefined,
       dynamic: !liveAudio && query.get('dynamicvoice') === 'on',
       loadIdleSpeech: liveAudio || query.get('idlevoice') === 'on' ? loadIdleCorpus : undefined,
-    })
-    : undefined;
+    });
+  let audio = audioRequested && !overlaySettings ? makeAudio() : undefined;
   const audioAction = (action: (manager: AudioManager) => void) => {
     if (!audio) return;
     try { action(audio); }
@@ -226,6 +232,7 @@ async function boot() {
   // Only this callback consumes LIVE entries and audio cues. Drawing reads its latest snapshot.
   const advanceLive = (now: number) => {
     if (disposed) return;
+    if (!driver) return;
     start ??= now;
     if (now - lastTick > 5000) shownFocus = undefined;
     lastTick = now;
@@ -240,6 +247,14 @@ async function boot() {
     report.liveReceipt = driver.liveReceipt;
     report.liveTickMs = next.state.atMs;
     overlayReceiver?.tick(now);
+    if (overlaySettings && cameraFrame && report.overlayRendererReady) {
+      const {state,active,overlay,chat} = next;
+      const cleanState = state.connected ? {...state,avatars:state.avatars.map(({avatarUrl:_photo,...avatar})=>avatar)}
+        : {...emptyPresentation.state, atMs:state.atMs,revision:state.revision};
+      overlayReceiver?.publish({ ...cameraFrame,revision:overlaySettings.revision,seq:++frameSequence,
+        seconds:(now-start)/1000,state:cleanState,
+        ...(state.connected && { active,overlay,chat:chat?.seatId ? {...chat,eventId:'chat-'+chat.atMs} : undefined }) },now);
+    }
   };
   const unlockAudio = (event: MouseEvent) => {
     if (!event.isTrusted || !navigator.userActivation?.isActive) return;
@@ -262,8 +277,13 @@ async function boot() {
     seconds: number; draw: boolean; angle?: number; idle?: number; seatId?: string; fixed?: CameraPose;
   }) => {
     if (lost || disposed || !sakura) return;
+    if (lightweightPreview && last !== undefined && now-last < 124) {
+      scheduleDraw();
+      return;
+    }
     start ??= now;
-    const seconds = review?.seconds ?? frozenAt ?? (now - start) / 1000;
+    const mirrored = !driver ? mirror?.sample(now) : undefined;
+    const seconds = mirrored?.seconds ?? review?.seconds ?? frozenAt ?? (now - start) / 1000;
     let pose: CameraPose | undefined;
     let cinematic: ReturnType<NonNullable<typeof routes>['sample']> | undefined;
     let presentation: ReturnType<SliceDriver['update']> | undefined;
@@ -277,7 +297,8 @@ async function boot() {
     } else {
       if (!seats || !routes) return;
       const atMs = Math.round(seconds * 1000);
-      presentation = livePresentation ?? driver.update(atMs);
+      presentation = mirrored ? {...framePresentation(mirrored),audio:undefined} :
+        livePresentation ?? (overlaySettings ? {...emptyPresentation,audio:undefined} : driver!.update(atMs));
       seats.present(presentation.state.avatars, seconds, review?.idle);
       const reviewSeat = review?.seatId ? seats.seats.get(review.seatId) : seats.preview;
       if (review?.seatId && reviewSeat) {
@@ -298,9 +319,9 @@ async function boot() {
           return !hitsTree(eye.toArray(), head.toArray());
         },
       };
-      const routeTime = rotation ? rotation.phase : director.routeSeconds(atMs, focus?.requestId);
-      const controlled = rotation?.step(now, !document.hidden, focus);
-      cinematic = routes.sample(rotation?.phase ?? routeTime);
+      const routeTime = mirrored?.phase ?? (rotation ? rotation.phase : director.routeSeconds(atMs, focus?.requestId));
+      const controlled = !mirrored && rotation?.step(now, !document.hidden, focus);
+      cinematic = routes.sample(mirrored?.phase ?? rotation?.phase ?? routeTime);
       if (twilight && look !== 'legacy') {
         const mode = presentation.state.camera.mode;
         const weights = timeline.update(atMs, rotation ? seconds : routeTime, mode === 'GIFT_TRANSITION' || mode === 'GIFT_FOCUS', look);
@@ -320,9 +341,10 @@ async function boot() {
           exposure: renderer.toneMappingExposure, fog: rig.fog?.color.toArray(), fogDensity: rig.fog?.density,
           reflection: { ...reflection }, veinEmissive: appearance.veinEmissive * (r18Fill ? 1.32 : 1) };
       }
-      const live = controlled ?? director.move(atMs, cinematic, focus);
+      const live = mirrored ? {position:new Vector3().fromArray(mirrored.eye),target:new Vector3().fromArray(mirrored.aim),fov:mirrored.fov}
+        : controlled || director.move(atMs, cinematic, focus);
       pose = review?.fixed ?? (review?.angle !== undefined && reviewSeat ? seatPose(reviewSeat, review.angle, 5.35) : live);
-      report.routeSeconds = rotation?.phase ?? routeTime;
+      report.routeSeconds = mirrored?.phase ?? rotation?.phase ?? routeTime;
       if (rotation) {
         report.cameraPathBlocked = rotation.blocked;
         report.cameraMotion = { status: rotation.status, bridge: rotation.receipt };
@@ -344,7 +366,7 @@ async function boot() {
         diversity ? seats.preview.breath.position : undefined);
     }
     const labels = presentation ? showGift(camera, presentation, selected, presence) : undefined;
-    if (overlaySettings) report.seating = driver.presenceApplied;
+    if (overlaySettings) report.seating = driver?.presenceApplied;
     if (presentation && (communityNames || nameplates || rings)) {
       const { avatars, viewerCount } = presentation.state;
       const plates = nameplates?.update(presentation.state, camera, manual);
@@ -359,7 +381,8 @@ async function boot() {
         decorativeActors: slots?.filter(slot => slot.kind === 'DECORATIVE_ANONYMOUS').length ?? 0,
         batches: seats?.batches?.count ?? 0 };
     }
-    const celebration = presentation && giftFx?.update(presentation.state, presentation.active, selected);
+    const celebration = presentation && giftFx?.update(overlaySettings ? {...presentation.state,revision:++viewRevision} : presentation.state,
+      presentation.active, selected);
     if (audio && presentation?.audio && !overlaySettings) {
       const { state, audio: cues } = presentation;
       const binding = selected?.presentation;
@@ -390,7 +413,7 @@ async function boot() {
       };
     }
     Object.assign(report, {
-      elapsedSeconds: seconds, shot: view ?? cinematic?.shot, visited: [...visited], mode: presentation?.state.camera.mode,
+      elapsedSeconds: seconds, shot: view ?? mirrored?.shot ?? cinematic?.shot, visited: [...visited], mode: presentation?.state.camera.mode,
       revision: presentation?.state.revision, roomSessionId: presentation?.state.roomSessionId, labels, focus,
       confirmedGiftCount: presentation?.state.confirmedGiftCount, pendingGivers: presentation?.state.camera.pendingGivers,
       position: camera.position.toArray(), target: comparison?.target ?? pose?.target.toArray(), fov: camera.fov,
@@ -419,7 +442,9 @@ async function boot() {
       reportRendererReady(false);
       throw error;
     }
-    if (overlayReceiver && !document.hidden && !shaderFailed) {
+    if (driver && overlayReceiver && pose && !shaderFailed) cameraFrame = {
+      eye:pose.position.toArray(),aim:pose.target.toArray(),fov:pose.fov,phase:Number(report.routeSeconds ?? 0),shot:cinematic?.shot ?? '' };
+    if (driver && overlayReceiver && !document.hidden && !shaderFailed) {
       lastDraw = now;
       const intent = presentation?.state.focus;
       const head = rotation && rotation.reachedFocus && selected?.seat.head.getWorldPosition(new Vector3());
@@ -432,7 +457,7 @@ async function boot() {
         ? { actorId: selected.presentation.actorId, seatId: selected.presentation.seatId, request: intent.requestId } : undefined;
       if (rotation) report.renderedGiftFocus = shownFocus;
     }
-    if (overlayReceiver) reportRendererReady(!lost && !shaderFailed && !gl.isContextLost() && renderer.info.render.calls > 0);
+    if (overlaySettings) reportRendererReady(!lost && !shaderFailed && !gl.isContextLost() && renderer.info.render.calls > 0);
     if (last !== undefined && now > last) {
       frameTimes.push(now - last);
       if (frameTimes.length > 120) frameTimes.shift();
@@ -459,18 +484,39 @@ async function boot() {
       }
       if (diagnostics) diagnostics.textContent = JSON.stringify(report, null, 2);
     }
-    if (!comparison && !manual && frozenAt === undefined) req = requestAnimationFrame(render);
+    if (!comparison && !manual && frozenAt === undefined) scheduleDraw();
   };
-  const clearPresence = () => {
-    bubbles?.clear(Math.round(Number(report.elapsedSeconds ?? 0) * 1000));
+  function cancelDraw() {
+    if (req !== undefined) cancelAnimationFrame(req);
+    req = undefined;
+  }
+  function scheduleDraw() {
+    if (req !== undefined || lost || disposed || (lightweightPreview && document.hidden)) return;
+    req = requestAnimationFrame(now => { req = undefined; render(now); });
+  }
+  function setPreviewQuality(preview: boolean) {
+    if (lightweightPreview === preview) return;
+    lightweightPreview = preview;
+    renderer.setPixelRatio(preview ? .5 : 1);
+    last = undefined;
+    frameTimes.length = 0;
+    if (preview && document.hidden) cancelDraw();
+    else scheduleDraw();
+  }
+  const clearPresence = (atMs = Math.round(Number(report.elapsedSeconds ?? 0) * 1000)) => {
+    bubbles?.clear(atMs);
     nameplates?.clear();
     if (bubbles) report.bubbles = {};
   };
   const visibility = () => {
     rotation?.pause();
     if (document.hidden && (bubbles || presence)) clearPresence();
+    if (lightweightPreview) {
+      if (document.hidden) cancelDraw();
+      else { last = undefined; scheduleDraw(); }
+    }
   };
-  if (rotationRequested || bubbles || presence) document.addEventListener('visibilitychange', visibility);
+  if (overlaySettings || rotationRequested || bubbles || presence) document.addEventListener('visibilitychange', visibility);
   const contextLost = (event: Event) => {
     event.preventDefault();
     lost = true;
@@ -480,7 +526,7 @@ async function boot() {
     shownFocus = undefined;
     clearPresence();
     errors.push('webglcontextlost');
-    cancelAnimationFrame(req);
+    cancelDraw();
     show('Mất ngữ cảnh WebGL. Đang chờ khôi phục…');
   };
   const contextRestored = () => {
@@ -490,7 +536,7 @@ async function boot() {
     last = undefined;
     frameTimes.length = 0;
     show(sakura ? '' : treeLoading);
-    if (!manual) req = requestAnimationFrame(render);
+    if (!manual) scheduleDraw();
   };
   canvas.addEventListener('webglcontextlost', contextLost);
   canvas.addEventListener('webglcontextrestored', contextRestored);
@@ -500,12 +546,13 @@ async function boot() {
     disposed = true;
     abort.abort();
     disposeLive?.();
+    mirror?.dispose();
     canvas.removeEventListener('click', unlockAudio);
     window.removeEventListener('keydown', emergencyMute);
     liveClock?.terminate();
     clearInterval(clockFallback);
     audio?.dispose();
-    cancelAnimationFrame(req);
+    cancelDraw();
     canvas.removeEventListener('webglcontextlost', contextLost);
     canvas.removeEventListener('webglcontextrestored', contextRestored);
     window.removeEventListener('pagehide', onPageHide);
@@ -728,18 +775,42 @@ async function boot() {
     report.world = world;
     if (!lost) show('');
     if (overlaySettings) {
+      report.overlayRole = 'mirror';
+      mirror?.follow(true);
+    }
+    if (overlaySettings && overlaySettings.role !== 'mirror') {
       overlayReceiver = createLiveReceiver({
-        externalClock: true,
-        feed: entries => driver.enqueueLive(entries), sourceLost: () => driver.loseLiveSource(),
-        receipt: () => driver.liveReceipt,
+        externalClock: true, role:overlaySettings.role,
+        authority: active => {
+          if (active) {
+            driver = new SliceDriver('live', [], true, true);
+            audio = makeAudio();
+          } else {
+            audio?.dispose();
+            audio = undefined;
+            driver = undefined;
+            livePresentation = undefined;
+            shownFocus = cameraFrame = undefined;
+            delete report.renderedGiftFocus;
+            delete report.audio;
+            delete report.liveReceipt;
+          }
+          clearPresence(-1);
+          setPreviewQuality(!active);
+          report.overlayRole = active ? overlaySettings.role === 'capture' ? 'capture' : 'primary' : 'mirror';
+          mirror?.follow(!active);
+        },
+        feed: entries => driver?.enqueueLive(entries) ?? false, sourceLost: () => driver?.loseLiveSource(),
+        receipt: () => driver?.liveReceipt ?? {ack:0,failed:false},
         audioStatus: () => audio?.applied,
         worldStatus: () => world,
-        presenceStatus: () => driver.presenceApplied,
-        presenceFlow: () => driver.presenceFlow(document.hidden || performance.now() - lastDraw > 1000 ? 0 : visibleNames),
+        presenceStatus: () => driver?.presenceApplied,
+        presenceFlow: () => driver?.presenceFlow(document.hidden || performance.now() - lastDraw > 1000 ? 0 : visibleNames),
         status: state => {
           updateLiveReport(report, state);
+          if (state.reason === 'MIRROR_FOLLOWING') setPreviewQuality(true);
           const presenceSettings = readPresenceSnapshot(state.poll?.presenceDesired);
-          if (presenceSettings) driver.stagePresence(presenceSettings);
+          if (presenceSettings) driver?.stagePresence(presenceSettings);
           audioAction(manager => {
             manager.liveLink(!!state.poll, state.status === 'CONNECTED_NO_EVENTS' || state.status === 'EVENTS_VERIFIED');
             if (state.poll) manager.configure(readAudioSnapshot(state.poll.audioDesired));
@@ -758,9 +829,9 @@ async function boot() {
         liveClock.onmessage = tick;
         liveClock.onerror = fallback;
       } catch { fallback(); }
-    } else if (liveOperator) {
-      disposeLive = createLiveControls(report, entries => driver.enqueueLive(entries),
-        () => driver.loseLiveSource(), () => driver.liveReceipt);
+    } else if (liveOperator && !overlaySettings) {
+      disposeLive = createLiveControls(report, entries => driver!.enqueueLive(entries),
+        () => driver!.loseLiveSource(), () => driver!.liveReceipt);
     }
     if (manual) {
       Object.assign(window, { p08Review: {
@@ -806,9 +877,9 @@ async function boot() {
         },
         treeCollisions: (points: number[][]) => points.slice(1).flatMap((end, i) =>
           hitsTree(points[i], end) ? [i + 1] : []),
-        trace: () => driver.trace,
+        trace: () => driver!.trace,
       } });
-    } else req = requestAnimationFrame(render);
+    } else scheduleDraw();
   } catch (error) {
     if (disposed) return;
     dispose();

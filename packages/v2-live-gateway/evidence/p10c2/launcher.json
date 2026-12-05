@@ -1,0 +1,30 @@
+﻿{
+  "viewer": 5299,
+  "gateway": 5304,
+  "checks": [
+    {
+      "route": "/dashboard/",
+      "status": 200
+    },
+    {
+      "route": "/overlay/",
+      "status": 200
+    },
+    {
+      "route": "/overlay/?role=mirror",
+      "status": 200
+    },
+    {
+      "route": "/overlay-settings",
+      "status": 200
+    },
+    {
+      "route": "/mirror",
+      "status": 200
+    },
+    {
+      "route": "/status",
+      "status": 200
+    }
+  ]
+}

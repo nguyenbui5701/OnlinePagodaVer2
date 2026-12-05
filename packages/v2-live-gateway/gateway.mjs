@@ -12,6 +12,7 @@ const faults = new Set(['ROOM_OFFLINE', 'ACCESS_DENIED', 'PAID_ROUTE', 'SIGNING_
 export class Gateway {
   owner;
   receiver;
+  overlayRole;
   appliedRevision = null;
   overlayReady = false;
   applyPending = false;
@@ -59,12 +60,19 @@ export class Gateway {
     this.sequence = this.acknowledged = this.offered = 0;
   }
 
-  attach(client, revision) {
+  attach(client, revision, role = 'auto') {
     if (!Number.isSafeInteger(revision) || revision < 1) return false;
+    if (this.owner && this.owner !== client) {
+      // A ready capture source may take priority only when there is no session or delivery to interrupt.
+      if (role !== 'capture' || this.overlayRole !== 'auto' || !this.canApply ||
+          this.appliedRevision !== revision || this.offered !== this.acknowledged) return false;
+      this.release();
+    }
     if (this.owner) {
-      if (this.receiver !== 'overlay' || this.owner !== client || this.appliedRevision !== revision) return false;
+      if (this.receiver !== 'overlay' || this.appliedRevision !== revision || this.overlayRole !== role) return false;
     } else {
       this.claim(client, 'overlay');
+      this.overlayRole = role;
       this.appliedRevision = revision;
     }
     this.refreshLease();
@@ -81,7 +89,7 @@ export class Gateway {
       status: this.status, reason: this.reason, counters: this.counters, viewerCount: this.viewerCount,
       dropped: this.dropped, deliveryUncertain: this.deliveryUncertain,
       receiver: this.receiver ?? null, appliedRevision: this.appliedRevision, applyPending: this.applyPending,
-      overlayReady: this.overlayReady, canApply: this.canApply, canConnect: this.overlayReady && this.canApply && !this.limited,
+      overlayRole: this.overlayRole ?? null, overlayReady: this.overlayReady, canApply: this.canApply, canConnect: this.overlayReady && this.canApply && !this.limited,
       canDisconnect: !!(this.online || this.stopWorker || this.retry),
       presenceDiagnostics: { ingress: this.ingress, ingressReports: this.ingressReports,
         ingressIncomplete: this.ingressIncomplete, ...this.flow,
@@ -325,6 +333,7 @@ export class Gateway {
     this.stop();
     this.owner = this.room = this.receiver = undefined;
     this.appliedRevision = null;
+    this.overlayRole = undefined;
     this.audioApplied = undefined;
     this.presenceApplied = undefined;
     this.presenceFlow = undefined;

@@ -9,7 +9,7 @@ import { reasons, type LiveCounters } from './live-receiver.ts';
 
 type Status = {
   status: string; reason: string; viewerCount: number; counters: LiveCounters; dropped: number;
-  deliveryUncertain: boolean; receiver: 'overlay' | 'legacy' | null;
+  deliveryUncertain: boolean; receiver: 'overlay' | 'legacy' | null; overlayRole?: 'capture' | 'auto' | null; previewReady?: boolean;
   appliedRevision: number | null; overlayReady: boolean; applyPending: boolean; canApply: boolean; canConnect: boolean; canDisconnect: boolean;
   presenceDiagnostics?: PresenceDiagnostics; presenceFlow?: unknown;
   presenceDesired?: PresenceSnapshot; presenceApplied?: PresenceApplied;
@@ -117,8 +117,9 @@ function render(state?: Status) {
   element('live-state').dataset.state = code;
   element('overlay-state').textContent = !state ? 'Đang chờ Gateway cục bộ.' :
     state.receiver === 'overlay' ? (state.applyPending ? 'Overlay đang nạp lại cấu hình…' :
-      state.overlayReady ? 'Overlay sẵn sàng' : 'Overlay chưa sẵn sàng. Đang chờ khung hình WebGL.') :
+      state.overlayReady ? (state.overlayRole === 'capture' ? 'OBS sẵn sàng · nguồn chính' : 'Trình duyệt sẵn sàng · nguồn chính') : 'Overlay chưa sẵn sàng. Đang chờ khung hình WebGL.') :
     state.receiver === 'legacy' ? 'Viewer LIVE cũ đang giữ phiên nhận. Đóng Viewer cũ để dùng Overlay.' : 'Chưa có Overlay sẵn sàng.';
+  if (state?.overlayReady && !state.applyPending && !state.previewReady) element('overlay-state').textContent += ' · Đang chờ dữ liệu Preview';
   const reason = state?.reason;
   element('source-reason').hidden = !reason;
   element('source-reason').textContent = reason && Object.hasOwn(reasons, reason) ? reasons[reason] : '';

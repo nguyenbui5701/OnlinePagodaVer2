@@ -1,0 +1,1 @@
+﻿Scope and budgets: publish at most 10 Hz from the existing authority clock, poll active Preview at up to 10 Hz with a slower idle/error path, one latest frame, 8 KiB per frame. Mirror traffic has its own cap independent of the ACK and operator budgets. Clear frames on owner, room, settings, or transport boundaries. Compare same machine/scene before and after without encoder.
