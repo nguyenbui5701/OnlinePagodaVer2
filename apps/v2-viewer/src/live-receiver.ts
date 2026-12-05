@@ -4,6 +4,7 @@ import { readVoicePcm } from './audio/named-voice.ts';
 import type { PresenceApplied } from '../../../packages/v2-events/src/presence.ts';
 import type { WorldApplied } from './live-settings.ts';
 import type { AudioApplied } from './live-audio-settings.ts';
+import { frameInterval, type OverlayFrame } from './overlay-frame.ts';
 import { GatewayError, postGateway } from './live-api.ts';
 
 export type LivePacket = DemoEvent | SessionEvent;
@@ -26,7 +27,7 @@ export const reasons: Record<string, string> = {
 export const counterKeys = ['chat', 'member', 'like', 'giftProgress', 'giftFinal', 'room'] as const;
 export type LiveCounters = Record<typeof counterKeys[number], number>;
 type Poll = { status: string; reason: string; entries: LiveEntry[]; deliveryUncertain: boolean; applyPending?: boolean; audioDesired?: unknown; presenceDesired?: unknown;
-  counters: LiveCounters; viewerCount: number; dropped: number };
+  counters: LiveCounters; viewerCount: number; dropped: number; presentationKey?: string };
 const natural = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
 
 export function decodeLivePoll(value: unknown, ack: number): Poll {
@@ -53,14 +54,17 @@ type Options = {
   receipt: () => { ack: number; failed: boolean };
   status: (state: ReceiverStatus) => void;
   externalClock?: boolean;
+  role?: 'auto' | 'capture';
+  authority?: (active: boolean) => void;
   worldStatus?: () => WorldApplied | undefined;
   audioStatus?: () => AudioApplied | undefined;
   presenceFlow?: () => number[] | undefined;
   presenceStatus?: () => PresenceApplied | undefined;
 };
 
-export function createLiveReceiver({ feed, sourceLost, receipt, status, audioStatus, presenceStatus, presenceFlow, worldStatus, externalClock }: Options) {
-  const client = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
+export function createLiveReceiver({ feed, sourceLost, receipt, status, audioStatus, presenceStatus, presenceFlow, worldStatus, externalClock, role, authority }: Options) {
+  const newClient = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
+  let client = newClient();
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
   let watching = false;
@@ -73,6 +77,10 @@ export function createLiveReceiver({ feed, sourceLost, receipt, status, audioSta
   let rendererReady = false;
   let polling = false;
   let nextPoll = Infinity;
+  let revision: number | undefined;
+  let presentationKey: string | undefined;
+  let lastPublish = -Infinity;
+  let publishing = false;
   function schedule(delay: number) {
     if (externalClock && overlay) nextPoll = performance.now() + delay;
     else timer = setTimeout(poll, delay);
@@ -110,6 +118,7 @@ export function createLiveReceiver({ feed, sourceLost, receipt, status, audioSta
         throw new Error('GIFT_DELIVERY_FAILED');
       }
       linkRetries = 0;
+      presentationKey = data.presentationKey;
       status({ status: data.status, reason: data.reason, uncertain, poll: data });
       if (overlay && data.applyPending) {
         // Gateway blocks Connect once Apply is queued and only queues Apply after the event buffer drains.
@@ -130,8 +139,14 @@ export function createLiveReceiver({ feed, sourceLost, receipt, status, audioSta
       }
       watching = false;
       uncertain = true;
-      void request('/disconnect', closing()).catch(() => {});
+      const relinquished = request('/disconnect', closing(), true).catch(() => {});
       sourceLost();
+      if (overlay && revision !== undefined) {
+        client = newClient();
+        presentationKey = undefined;
+        authority?.(false);
+        void relinquished.then(() => { if (!closed) timer = setTimeout(() => void attach(revision!), 1500); });
+      }
       status({ status: 'DEGRADED', reason: error instanceof Error && error.message === 'GIFT_DELIVERY_FAILED' ?
         'GIFT_DELIVERY_FAILED' : 'LOCAL_LINK_LOST', uncertain, terminal: true });
     } finally {
@@ -155,20 +170,26 @@ export function createLiveReceiver({ feed, sourceLost, receipt, status, audioSta
       await request(path, data);
       if (!closed && !watching) {
         watching = true;
+        if (overlay) authority?.(true);
         void poll();
       }
     } finally { claiming = false; }
   }
 
-  async function attach(revision: number, attempt = 0) {
-    if (closed) return;
+  async function attach(requestedRevision: number, attempt = 0) {
+    if (closed || watching || claiming) return;
+    revision = requestedRevision;
     overlay = true;
-    try { await claim('/attach', { revision }); }
+    if (!rendererReady) {
+      timer = setTimeout(() => void attach(requestedRevision,attempt),2000);
+      return;
+    }
+    try { await claim('/attach', { revision, ...(role && {role}) }); }
     catch (error) {
       if (closed) return;
-      const competing = error instanceof GatewayError && error.status === 409;
-      status({ status: 'OFFLINE', reason: competing ? 'RECEIVER_BUSY' : 'GATEWAY_UNAVAILABLE', uncertain });
-      if (!competing || attempt === 0) timer = setTimeout(() => void attach(revision, attempt + 1), 2000);
+      const competing = error instanceof GatewayError && error.reason === 'RECEIVER_BUSY';
+      status({ status: 'OFFLINE', reason: competing ? 'MIRROR_FOLLOWING' : 'GATEWAY_UNAVAILABLE', uncertain });
+      timer = setTimeout(() => void attach(requestedRevision, attempt + 1), Math.min(5000,500 + 500 * attempt));
     }
   }
 
@@ -184,7 +205,13 @@ export function createLiveReceiver({ feed, sourceLost, receipt, status, audioSta
 
   window.addEventListener('pagehide', dispose, { once: true });
   window.addEventListener('pageshow', event => { if (event.persisted && closed) location.reload(); }, { once: true });
-  return { attach, setRendererReady, tick, connect: (username: string) => claim('/connect', { username }),
+  return { attach, setRendererReady, tick,
+    publish(frame: OverlayFrame, now: number) {
+      if (!watching || closed || !presentationKey || publishing || now - lastPublish < frameInterval - 8) return;
+      publishing = true;
+      lastPublish = now;
+      void request('/presentation',{stream:presentationKey,frame}).catch(()=>{}).finally(()=>{publishing=false;});
+    }, connect: (username: string) => claim('/connect', { username }),
     disconnect: () => request('/disconnect'),
     async voice(identity: LiveVoiceIdentity, signal: AbortSignal) {
       if (!overlay || !watching || closed || !rendererReady) throw new Error('voice-session');

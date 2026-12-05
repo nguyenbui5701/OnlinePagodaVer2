@@ -1,4 +1,7 @@
 import { createLiveVoice } from './live-voice.mjs';
+import { randomUUID } from 'node:crypto';
+import { frameBytes, frameExpiry, validOverlayFrame } from '../../apps/v2-viewer/src/overlay-frame.ts';
+import { localPort } from '../../apps/v2-viewer/local-ports.ts';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { Gateway } from './gateway.mjs';
@@ -8,7 +11,8 @@ import { validPresenceApplied, validPresenceFlow } from '../v2-events/src/presen
 import { AudioSettingsStore, PresenceSettingsStore, SettingsStore } from './settings.mjs';
 import { validAudioApplied } from '../../apps/v2-viewer/src/live-audio-settings.ts';
 
-const viewerOrigin = 'http://127.0.0.1:5189';
+const viewerOrigin = 'http://127.0.0.1:' + localPort(process.env.V2_VIEWER_PORT, 5189);
+const displayRoutes = new Set(['/overlay-settings', '/mirror', '/presentation']);
 const hex = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
 const natural = n => Number.isSafeInteger(n) && n >= 0;
 const receiverRoutes = new Set(['/attach', '/connect', '/poll', '/disconnect', '/degraded', '/named-voice']);
@@ -25,6 +29,13 @@ export function createGatewayServer({ gateway = new Gateway(), settings = new Se
   let operatorRequests = 0;
   let muteRequests = 0;
   let audioWrites = 0;
+  let displayRequests = 0, publishRequests = 0, attachRequests = 0;
+  let effectiveSettings;
+  let displayScope = '', stream = '', latest;
+  function syncDisplay() {
+    const scope = JSON.stringify([gateway.owner, gateway.generation, gateway.appliedRevision, gateway.online]);
+    if (scope !== displayScope) { displayScope = scope; stream = randomUUID(); latest = undefined; }
+  }
   return createServer({ headersTimeout: 4000, requestTimeout: 4000, connectionsCheckingInterval: 1000 },
     async (req, res) => {
       const reply = (status, body) => {
@@ -35,7 +46,9 @@ export function createGatewayServer({ gateway = new Gateway(), settings = new Se
       if (req.socket.localAddress !== '127.0.0.1' || req.socket.remoteAddress !== '127.0.0.1' ||
           req.headers.host !== '127.0.0.1:' + req.socket.localPort || req.headers.origin !== viewerOrigin) return reply(403);
       const operator = operatorRoutes.has(req.url);
-      if (!operator && !receiverRoutes.has(req.url)) return reply(404);
+      const display = displayRoutes.has(req.url);
+      if (!operator && !display && !receiverRoutes.has(req.url)) return reply(404);
+      if (display && ![undefined,'same-site','same-origin'].includes(req.headers['sec-fetch-site'])) return reply(403);
       res.setHeader('Access-Control-Allow-Origin', viewerOrigin);
       res.setHeader('Vary', 'Origin');
       if (req.method === 'OPTIONS') {
@@ -49,15 +62,19 @@ export function createGatewayServer({ gateway = new Gateway(), settings = new Se
 
       if (req.headers['content-type'] !== 'application/json') return reply(415);
       const size = Number(req.headers['content-length']);
-      if (!Number.isInteger(size) || size < 2 || size > (['/save-settings', '/save-audio', '/patch-audio'].includes(req.url) ? 1024 : req.url === '/poll' ? 768 : 256)) return reply(413);
+      if (!Number.isInteger(size) || size < 2 || size > (['/save-settings', '/save-audio', '/patch-audio'].includes(req.url) ? 1024 : req.url === '/presentation' ? frameBytes : req.url === '/poll' ? 768 : 256)) return reply(413);
       const rateLimit = () => reply(429, { reason: 'LOCAL_RATE_LIMITED' });
-      if (clock() - windowStart >= 60_000) { starts = requests = operatorRequests = audioWrites = muteRequests = voiceRequests = 0; windowStart = clock(); }
+      if (clock() - windowStart >= 60_000) { starts = requests = operatorRequests = audioWrites = muteRequests = voiceRequests = displayRequests = publishRequests = attachRequests = 0; windowStart = clock(); }
       if (req.url === '/named-voice') {
         if (++voiceRequests > 48) return rateLimit();
       } else if (req.url === '/mute-audio') {
         if (++muteRequests > 30) return rateLimit();
       } else if (req.url === '/patch-audio') {
         if (++audioWrites > 90) return rateLimit();
+      } else if (display) {
+        if (req.url !== '/presentation' && ++displayRequests > 2400) return rateLimit();
+      } else if (req.url === '/attach') {
+        if (++attachRequests > 150) return rateLimit();
       } else if (operator ? ++operatorRequests > 75 : ++requests > 275) return rateLimit();
       let data;
       try {
@@ -74,12 +91,36 @@ export function createGatewayServer({ gateway = new Gateway(), settings = new Se
       if (!data || typeof data !== 'object' || Array.isArray(data)) return reply(400);
       const fields = Object.keys(data).length;
       const conflict = reason => reply(409, { reason });
+      if (display) {
+        syncDisplay();
+        const applied = gateway.appliedRevision === effectiveSettings?.revision ? effectiveSettings : undefined;
+        if (req.url === '/overlay-settings' && fields === 0) return reply(200, applied ?? settings.snapshot);
+        if (req.url === '/mirror' && fields === 0) {
+          const fresh = latest && clock() - latest.time < frameExpiry;
+          return reply(200, { revision: (applied ?? settings.snapshot).revision, stream, online:gateway.online,
+            frame: fresh && gateway.overlayReady ? latest.frame : null });
+        }
+        if (req.url !== '/presentation' || fields !== 3 || !hex(data.client) || typeof data.stream !== 'string' ||
+            !validOverlayFrame(data.frame)) return reply(400);
+        const { frame } = data;
+        if (gateway.owner !== data.client || gateway.receiver !== 'overlay' || !gateway.overlayReady ||
+            data.stream !== stream || frame.revision !== gateway.appliedRevision ||
+            frame.state.connected !== gateway.online || (gateway.online && frame.state.roomSessionId !== 'demo-' + gateway.roomEpoch) ||
+            (latest && (frame.seq <= latest.frame.seq || frame.state.atMs < latest.frame.state.atMs))) return conflict('PRESENTATION_STALE');
+        if (++publishRequests > 750 || (latest && clock() - latest.time < 70)) return rateLimit();
+        latest = { frame, time: clock() };
+        return reply(204);
+      }
       if (operator) {
-        if (req.url === '/status' && fields === 0) return reply(200, {
+        if (req.url === '/status' && fields === 0) {
+          syncDisplay();
+          return reply(200, {
+          previewReady: !!latest && gateway.overlayReady && clock()-latest.time<frameExpiry,
           ...gateway.statusSnapshot(), desired: settings.snapshot, audioDesired: audio.desired, audioApplied: gateway.audioApplied ?? null,
           namedProvider: voice.status(audio.snapshot.settings),
           presenceDesired: presence.snapshot, presenceApplied: gateway.presenceApplied ?? null, world: gateway.worldApplied ?? null,
-        });
+          });
+        }
         if (req.url === '/mute-audio' && fields === 0) {
           const muted = audio.mute();
           voice.update(muted.settings);
@@ -155,8 +196,14 @@ export function createGatewayServer({ gateway = new Gateway(), settings = new Se
         return;
       }
       if (req.url === '/attach') {
-        if (fields !== 2 || !natural(data.revision) || data.revision < 1 || data.revision > settings.snapshot.revision) return reply(400);
-        return gateway.attach(data.client, data.revision) ? reply(204) : conflict('RECEIVER_BUSY');
+        const role = Object.hasOwn(data,'role') ? data.role : 'auto';
+        if (fields !== (Object.hasOwn(data,'role') ? 3 : 2) || !['capture','auto'].includes(role) ||
+            !natural(data.revision) || data.revision < 1 || data.revision > settings.snapshot.revision) return reply(400);
+        const expected = gateway.appliedRevision ?? settings.snapshot.revision;
+        if (data.revision !== expected) return conflict('SETTINGS_CONFLICT');
+        if (!gateway.attach(data.client, data.revision, role)) return conflict('RECEIVER_BUSY');
+        if (effectiveSettings?.revision !== data.revision) effectiveSettings = settings.snapshot;
+        return reply(204);
       }
       if (req.url === '/connect') {
         if (++starts > 4) return rateLimit();
@@ -186,7 +233,8 @@ export function createGatewayServer({ gateway = new Gateway(), settings = new Se
         gateway.worldApplied = validWorldApplied(data.world) ? data.world : undefined;
         gateway.presenceFlow = validPresenceFlow(data.flow) ? data.flow : undefined;
         gateway.presenceApplied = validPresenceApplied(data.presence, presence.snapshot.revision) ? data.presence : undefined;
-        return reply(200, { ...state, audioDesired: audio.desired, presenceDesired: presence.snapshot });
+        syncDisplay();
+        return reply(200, { ...state, presentationKey: stream, audioDesired: audio.desired, presenceDesired: presence.snapshot });
       }
       if (req.url === '/disconnect' && data.closing === true) {
         if (!natural(data.ack) || Object.keys(data).length !== 3) return reply(400);
@@ -203,7 +251,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   server.on('close', () => {
     if (gateway.deliveryUncertain) console.warn('GIFT_DELIVERY_UNCERTAIN: some final gifts were not confirmed by the Viewer.');
   });
-  server.listen(5203, '127.0.0.1', () => console.log('LIVE gateway ready at 127.0.0.1:5203'));
+  const port = localPort(process.env.V2_GATEWAY_PORT, 5203);
+  server.listen(port, '127.0.0.1', () => console.log('LIVE gateway ready at 127.0.0.1:' + port));
   process.once('SIGINT', () => server.close());
   process.once('SIGTERM', () => server.close());
 }

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type UserConfig } from 'vite';
+import { localPort } from './local-ports.ts';
 import { localCaptureBoundary, loopback } from './local-capture-boundary.ts';
 
 export default defineConfig((): UserConfig => {
@@ -36,7 +37,7 @@ export default defineConfig((): UserConfig => {
         ],
       },
     },
-    preview: { ...local, port: 5189 },
-    define: { __REPO_REVISION__: JSON.stringify(revision) },
+    preview: { ...local, port: localPort(process.env.V2_VIEWER_PORT, 5189) },
+    define: { __REPO_REVISION__: JSON.stringify(revision), __GATEWAY_PORT__: localPort(process.env.V2_GATEWAY_PORT, 5203) },
   };
 });

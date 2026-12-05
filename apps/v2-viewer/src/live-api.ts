@@ -1,6 +1,7 @@
 import { migrateVisualSettings, type SettingsSnapshot } from './live-settings.ts';
 
-export const gatewayUrl = 'http://127.0.0.1:5203';
+declare const __GATEWAY_PORT__: number;
+export const gatewayUrl = 'http://127.0.0.1:' + (typeof __GATEWAY_PORT__ === 'number' ? __GATEWAY_PORT__ : 5203);
 export class GatewayError extends Error {
   readonly status: number;
   readonly reason: string;
