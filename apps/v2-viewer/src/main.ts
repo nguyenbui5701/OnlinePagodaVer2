@@ -130,7 +130,8 @@ async function boot() {
   const abort = new AbortController();
   const scene = new Scene();
   const camera = new PerspectiveCamera(capture.fov, captureWidth / captureHeight, capture.near, capture.far);
-  renderer.setPixelRatio(1);
+  let lightweightPreview = overlaySettings?.role === 'mirror';
+  renderer.setPixelRatio(lightweightPreview ? .5 : 1);
   renderer.setSize(captureWidth, captureHeight, false);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = AgXToneMapping;
@@ -173,7 +174,7 @@ async function boot() {
   let r18Fill: ReturnType<typeof addR18WarmFill> | undefined;
   let world: import('./live-settings.ts').WorldApplied | undefined;
 
-  let req = 0;
+  let req: number | undefined;
   let lost = false;
   let disposed = false;
   let sakura: Awaited<ReturnType<typeof loadSakura>> | undefined;
@@ -276,9 +277,8 @@ async function boot() {
     seconds: number; draw: boolean; angle?: number; idle?: number; seatId?: string; fixed?: CameraPose;
   }) => {
     if (lost || disposed || !sakura) return;
-    // The read-only preview uses the same scene without competing for 60 FPS rendering.
-    if (overlaySettings && !driver && last !== undefined && now-last < 62) {
-      req=requestAnimationFrame(render);
+    if (lightweightPreview && last !== undefined && now-last < 124) {
+      scheduleDraw();
       return;
     }
     start ??= now;
@@ -484,8 +484,25 @@ async function boot() {
       }
       if (diagnostics) diagnostics.textContent = JSON.stringify(report, null, 2);
     }
-    if (!comparison && !manual && frozenAt === undefined) req = requestAnimationFrame(render);
+    if (!comparison && !manual && frozenAt === undefined) scheduleDraw();
   };
+  function cancelDraw() {
+    if (req !== undefined) cancelAnimationFrame(req);
+    req = undefined;
+  }
+  function scheduleDraw() {
+    if (req !== undefined || lost || disposed || (lightweightPreview && document.hidden)) return;
+    req = requestAnimationFrame(now => { req = undefined; render(now); });
+  }
+  function setPreviewQuality(preview: boolean) {
+    if (lightweightPreview === preview) return;
+    lightweightPreview = preview;
+    renderer.setPixelRatio(preview ? .5 : 1);
+    last = undefined;
+    frameTimes.length = 0;
+    if (preview && document.hidden) cancelDraw();
+    else scheduleDraw();
+  }
   const clearPresence = (atMs = Math.round(Number(report.elapsedSeconds ?? 0) * 1000)) => {
     bubbles?.clear(atMs);
     nameplates?.clear();
@@ -494,8 +511,12 @@ async function boot() {
   const visibility = () => {
     rotation?.pause();
     if (document.hidden && (bubbles || presence)) clearPresence();
+    if (lightweightPreview) {
+      if (document.hidden) cancelDraw();
+      else { last = undefined; scheduleDraw(); }
+    }
   };
-  if (rotationRequested || bubbles || presence) document.addEventListener('visibilitychange', visibility);
+  if (overlaySettings || rotationRequested || bubbles || presence) document.addEventListener('visibilitychange', visibility);
   const contextLost = (event: Event) => {
     event.preventDefault();
     lost = true;
@@ -505,7 +526,7 @@ async function boot() {
     shownFocus = undefined;
     clearPresence();
     errors.push('webglcontextlost');
-    cancelAnimationFrame(req);
+    cancelDraw();
     show('Mất ngữ cảnh WebGL. Đang chờ khôi phục…');
   };
   const contextRestored = () => {
@@ -515,7 +536,7 @@ async function boot() {
     last = undefined;
     frameTimes.length = 0;
     show(sakura ? '' : treeLoading);
-    if (!manual) req = requestAnimationFrame(render);
+    if (!manual) scheduleDraw();
   };
   canvas.addEventListener('webglcontextlost', contextLost);
   canvas.addEventListener('webglcontextrestored', contextRestored);
@@ -531,7 +552,7 @@ async function boot() {
     liveClock?.terminate();
     clearInterval(clockFallback);
     audio?.dispose();
-    cancelAnimationFrame(req);
+    cancelDraw();
     canvas.removeEventListener('webglcontextlost', contextLost);
     canvas.removeEventListener('webglcontextrestored', contextRestored);
     window.removeEventListener('pagehide', onPageHide);
@@ -775,6 +796,7 @@ async function boot() {
             delete report.liveReceipt;
           }
           clearPresence(-1);
+          setPreviewQuality(!active);
           report.overlayRole = active ? overlaySettings.role === 'capture' ? 'capture' : 'primary' : 'mirror';
           mirror?.follow(!active);
         },
@@ -786,6 +808,7 @@ async function boot() {
         presenceFlow: () => driver?.presenceFlow(document.hidden || performance.now() - lastDraw > 1000 ? 0 : visibleNames),
         status: state => {
           updateLiveReport(report, state);
+          if (state.reason === 'MIRROR_FOLLOWING') setPreviewQuality(true);
           const presenceSettings = readPresenceSnapshot(state.poll?.presenceDesired);
           if (presenceSettings) driver?.stagePresence(presenceSettings);
           audioAction(manager => {
@@ -856,7 +879,7 @@ async function boot() {
           hitsTree(points[i], end) ? [i + 1] : []),
         trace: () => driver!.trace,
       } });
-    } else req = requestAnimationFrame(render);
+    } else scheduleDraw();
   } catch (error) {
     if (disposed) return;
     dispose();

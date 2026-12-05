@@ -1,7 +1,5 @@
 import { spawnSync } from 'node:child_process';
-
-const enabled = process.env.V2_LIVE_GTTS_ENABLED === '1';
-const python = process.env.TTS_PYTHON || 'python';
+import { pathToFileURL } from 'node:url';
 const probe = String.raw`
 import importlib.metadata
 import json
@@ -32,17 +30,27 @@ if ffmpeg and Path(ffmpeg).is_file():
         pass
 print(json.dumps(result))
 `;
-const child = spawnSync(python, ['-c', probe], { encoding:'utf8', timeout:10000, windowsHide:true });
-let dependencies;
-try { if (child.status === 0) dependencies = JSON.parse(child.stdout); } catch {}
-const reasons = [];
-if (!enabled) reasons.push('GATEWAY_LIVE_OPT_IN_DISABLED');
-if (!dependencies) reasons.push('GTTS_PYTHON_UNAVAILABLE');
-else {
-  if (!dependencies.gttsReady) reasons.push('GTTS_2_5_4_MISSING_OR_IMPORT_FAILED');
-  if (!dependencies.ffmpegReady) reasons.push('FFMPEG_MISSING_OR_FILTER_FAILED');
+export function probeVoiceDependencies(python, env = process.env) {
+  const child = spawnSync(python, ['-c', probe], { env, encoding:'utf8', timeout:7000, windowsHide:true });
+  try {
+    if (child.status === 0) return JSON.parse(child.stdout);
+  } catch {
+    // Invalid output is a failed local dependency check.
+  }
 }
-console.log(JSON.stringify({ enabled, interpreterSelection: process.env.TTS_PYTHON ? 'TTS_PYTHON' : 'PATH',
-  ffmpegSelection: process.env.FFMPEG_PATH ? 'FFMPEG_PATH' : 'PATH',
-  dependencies, reasons, provider: 'NOT_PROBED', serverProcess: 'NOT_INSPECTED' }, null, 2));
-process.exitCode = reasons.length ? 1 : 0;
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const enabled = process.env.V2_LIVE_GTTS_ENABLED === '1';
+  const dependencies = probeVoiceDependencies(process.env.TTS_PYTHON || 'python');
+  const reasons = [];
+  if (!enabled) reasons.push('GATEWAY_LIVE_OPT_IN_DISABLED');
+  if (!dependencies) reasons.push('GTTS_PYTHON_UNAVAILABLE');
+  else {
+    if (!dependencies.gttsReady) reasons.push('GTTS_2_5_4_MISSING_OR_IMPORT_FAILED');
+    if (!dependencies.ffmpegReady) reasons.push('FFMPEG_MISSING_OR_FILTER_FAILED');
+  }
+  console.log(JSON.stringify({ enabled, interpreterSelection: process.env.TTS_PYTHON ? 'TTS_PYTHON' : 'PATH',
+    ffmpegSelection: process.env.FFMPEG_PATH ? 'FFMPEG_PATH' : 'PATH',
+    dependencies, reasons, provider: 'NOT_PROBED', serverProcess: 'NOT_INSPECTED' }, null, 2));
+  process.exitCode = reasons.length ? 1 : 0;
+}

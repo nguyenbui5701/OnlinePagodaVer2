@@ -20,7 +20,8 @@ const operator=(path,body={})=>fetch('http://127.0.0.1:'+gatewayPort+path,{metho
   headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
 const temp=mkdtempSync(join(tmpdir(),'pagoda-c2-'));
 mkdirSync(out,{recursive:true});
-const log=join(out,'native.jsonl');
+const previewBudget = process.argv.includes('--preview-budget');
+const log=join(out,previewBudget?'preview-budget.jsonl':'native.jsonl');
 writeFileSync(log,'');
 const note=(event,fields={})=>appendFileSync(log,JSON.stringify({event,...fields})+'\n');
 async function poll(get,label,timeout=20000) {
@@ -115,6 +116,11 @@ try {
   // A separate Preview never accesses attach, poll or audio.
   const mirror=await page('preview','mirror');
   await poll(async()=> (await read(mirror)).mirror==='FOLLOWING','waiting Preview follows');
+  if (previewBudget) {
+    await chrome.close();
+    await fsPreviewBudget(obs,mirror);
+  } else {
+
   assert.equal((await operator('/operate',{action:'connect',username:'fixture_overlay'})).status,204);
   const room='90028';
   callback({type:'connected',room});
@@ -204,10 +210,52 @@ try {
   note('apply-recovery',{revision:gateway.appliedRevision,launches});
   note('complete',{execution:r.repo,launches,stops,requests:Object.fromEntries(base),sampleSeconds:(Date.now()-sourceBegin)/1000,
     sampledPrimary:{publish:base.get('capture').publish-pushStart.publish,bytes:base.get('capture').bytes-pushStart.bytes}});
+  }
 } catch(err) {
   note('failed',{message:err.message,errors,ownerRole:gateway.overlayRole,ack:gateway.acknowledged});
   throw err;
 } finally {
   await browser?.close();await viewer?.close();
   server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+}
+
+async function fsPreviewBudget(primary, mirror) {
+  const canvas = page => page.evaluate(()=>{
+    const r=window.viewerReport, c=document.querySelector('canvas');
+    return {body:[c.width,c.height],css:[c.clientWidth,c.clientHeight],hidden:document.hidden,
+      drawn:r.renderMs,phase:r.routeSeconds,revision:r.repoRevision,follower:r.mirrorStatus,errors:r.errors};
+  });
+  assert.deepEqual((await canvas(primary)).body,[720,1280]);
+  assert.deepEqual((await canvas(mirror)).body,[360,640]);
+  const cdp=await mirror.context().newCDPSession(mirror);
+  await cdp.send('Emulation.setFocusEmulationEnabled',{enabled:false});
+  const tab=await mirror.context().newPage();
+  await tab.goto('about:blank');
+  const measure=async label=>{
+    const before=await canvas(mirror);
+    await primary.evaluate(()=>window.frames.length=0);
+    await mirror.evaluate(()=>window.frames.length=0);
+    await new Promise(done=>setTimeout(done,3700));
+    const samples=await primary.evaluate(()=>window.frames);
+    const times=[...samples].sort((a,b)=>a-b);
+    assert(times.length>10,label);
+    const mirrorFrames=await mirror.evaluate(()=>window.frames.length);
+    const after=await canvas(mirror);
+    if(before.hidden) { assert(after.hidden); assert.equal(before.drawn,after.drawn); assert.equal(mirrorFrames,0); }
+    else { assert(!after.hidden); assert(after.drawn>before.drawn); assert(mirrorFrames<=32); }
+    assert.deepEqual((await canvas(primary)).body,[720,1280]);
+    note(label,{preview:after,mirrorFrames,baselineFrames:times.length,p95:times[Math.floor((times.length-1)*.95)],
+      primary:await canvas(primary),samples});
+  };
+  await mirror.bringToFront();
+  await poll(async()=> !(await canvas(mirror)).hidden, 'Preview visible');
+  await measure('visible');
+  await tab.bringToFront();
+  await poll(async()=> (await canvas(mirror)).hidden, 'native Preview hidden');
+  await measure('hidden');
+  await mirror.bringToFront();
+  await poll(async()=> !(await canvas(mirror)).hidden, 'Preview restored');
+  await measure('restored');
+  assert.deepEqual(errors,[]);
+  note('budget-complete',{revision:(await canvas(primary)).revision,owner:gateway.overlayRole,launches});
 }

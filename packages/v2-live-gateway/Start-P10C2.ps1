@@ -24,7 +24,13 @@ if (!(Test-Path (Join-Path $gateway 'node_modules/tiktok-live-connector'))) { np
 
 $builtPort = Join-Path $viewer 'dist/.gateway-port'
 $portChanged = !(Test-Path $builtPort) -or (Get-Content $builtPort -Raw).Trim() -ne "$GatewayPort"
-if ($Build -or $portChanged) {
+$builtRevision = Join-Path $viewer 'dist/.build-revision'
+$revision = $null
+if (Get-Command git.exe -ErrorAction SilentlyContinue) {
+    $revision = & git.exe -C $viewer rev-parse HEAD
+}
+$sourceChanged = $revision -and (!(Test-Path $builtRevision) -or (Get-Content $builtRevision -Raw).Trim() -ne $revision)
+if ($Build -or $portChanged -or $sourceChanged) {
     $assets = @{
         'assets:p08' = @('r16', 'p08')
         'assets:p012b' = @('p012b')
@@ -40,10 +46,28 @@ if ($Build -or $portChanged) {
     }
     npm-in $viewer @('run','build')
     Set-Content -LiteralPath $builtPort -Value $GatewayPort -NoNewline
+    if ($revision) { Set-Content -LiteralPath $builtRevision -Value $revision -NoNewline }
 }
 
 $logs = Join-Path $env:LOCALAPPDATA 'OnlinePagodaV2/logs'
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
+$voice = $null
+try {
+    $voice = & $node (Join-Path $gateway 'discover-live-voice.mjs') | ConvertFrom-Json
+} catch {
+    # Startup still works with the bundled generic thanks.
+}
+if ($null -ne $voice -and $voice.state -eq 'READY') {
+    $env:TTS_PYTHON = $voice.python
+    $env:FFMPEG_PATH = $voice.ffmpeg
+    $env:V2_LIVE_GTTS_ENABLED = '1'
+    Write-Host 'gTTS: local dependencies ready'
+} elseif ($null -ne $voice -and $voice.state -eq 'DISABLED') {
+    Write-Host 'gTTS: disabled; generic thanks available'
+} else {
+    $env:V2_LIVE_GTTS_ENABLED = '0'
+    Write-Warning 'gTTS: Python with gTTS 2.5.4 or FFmpeg unavailable; using generic thanks'
+}
 $gatewayProcess = $null
 $viewerProcess = $null
 try {
