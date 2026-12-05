@@ -1,0 +1,72 @@
+[
+  {
+    "path": "README.md",
+    "bytes": 4889,
+    "sha256": "c0a8fe41dd5b670b9785d69f00f118e419cadb79705efc718b5931a7ff6f3c65"
+  },
+  {
+    "path": "baseline-http.jsonl",
+    "bytes": 297,
+    "sha256": "17d4ae5dc65bf3493383699e6dcb303e247565e90717262c55b2c952b7424bc4"
+  },
+  {
+    "path": "baseline.jsonl",
+    "bytes": 283,
+    "sha256": "9f71f60e5aec93e4d7138e1347b55d159f488d5765db15fb0422c2ebdb482695"
+  },
+  {
+    "path": "budget.txt",
+    "bytes": 381,
+    "sha256": "15102375b248a9fdc4b9e3c67242a0a34757ad48cf7fcbcf8c6daa9ae7f536e7"
+  },
+  {
+    "path": "build.log.txt",
+    "bytes": 1569,
+    "sha256": "8b74ece3d26c08d0a2e4c7005551b656a19b8823c3e163d62a3487c1568cb015"
+  },
+  {
+    "path": "focused-tests.log.txt",
+    "bytes": 5573,
+    "sha256": "2fb41672c91115cbc797b0c55a58c8c96cf5c622570c084f9a73ddcacc4159a5"
+  },
+  {
+    "path": "hash-evidence.mjs",
+    "bytes": 938,
+    "sha256": "5dd37c884b37edcd97094c37de6e9a2691c7360630f6613bcf23ded11d141b82"
+  },
+  {
+    "path": "launcher.json",
+    "bytes": 445,
+    "sha256": "41ee121ac4e79c441d4bba01062f1aa92528a7588984d9e17f5021ffff68952e"
+  },
+  {
+    "path": "mirror.png",
+    "bytes": 308659,
+    "sha256": "f034229709323910b429789af1773a36e07b3d53d35c916a741ff9ef8317172f"
+  },
+  {
+    "path": "native.jsonl",
+    "bytes": 2217,
+    "sha256": "1e41ad4c09668b3fd4fbf391696482ce54c1f54aca7a28b69312e468cadb4aca"
+  },
+  {
+    "path": "parent-perf/perf-cinematic-idle-frames.jsonl",
+    "bytes": 311896,
+    "sha256": "c80eefd4b90a2c63fd5e645c9484a8c797bd97fb21ee67e931d19b6473986619"
+  },
+  {
+    "path": "parent-perf/perf-cinematic.jsonl",
+    "bytes": 5930,
+    "sha256": "0758f53e3fa14c5f778aa4dde21880c63eb270235b8f3f811f3173f97e7ef88f"
+  },
+  {
+    "path": "primary.png",
+    "bytes": 312498,
+    "sha256": "57059ed6050cdd0908f7bbb95133d3c623f0b56eb09584896ae08a0c77766c3a"
+  },
+  {
+    "path": "provisional.jsonl",
+    "bytes": 2173,
+    "sha256": "ed094279f066166e7f854351adde9a32062139f24bf3922b816f735e07d5bc3a"
+  }
+]
